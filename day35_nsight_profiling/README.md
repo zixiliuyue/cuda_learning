@@ -145,6 +145,32 @@ REM 打开 timeline.nsys-rep 用 Nsight Systems GUI 查看
 
 ---
 
+## 实战剖析闭环案例（从 `ncu` 指标定位到代码改动）
+
+以本天 `kernel_memory_bound`、`kernel_compute_bound` 与 `kernel_low_occupancy` 为例，在真机上执行优化闭环的标准步骤如下：
+
+### 第 1 步：计算算术强度与显卡拐点（Ridge Point）
+- **显卡理论拐点**：假设某张卡 FP32 峰值算力为 `30 TFLOPS`，显存带宽为 `500 GB/s`，则拐点强度 = `30,000 / 500 = 60 FLOP/Byte`。
+- **`kernel_memory_bound`**：每线程 2 读 1 写共 `12 Bytes`、做 `1 FLOP`，算术强度 = `1 / 12 ≈ 0.083 FLOP/Byte` ≪ `60`，确定落在**显存带宽受限区**。
+- **`kernel_compute_bound`**：读写共 `8 Bytes`、做 `512 * 2 = 1024 FLOP`，算术强度 = `1024 / 8 = 128 FLOP/Byte` > `60`，确定落在**算力受限区**。
+
+### 第 2 步：带 `-lineinfo` 编译并用 `ncu` 采集关键 Section
+```bash
+nvcc -O3 -lineinfo -arch=sm_89 -I ../common/include src/main.cu -o nsight_profiling
+ncu --section SpeedOfLight --section LaunchStats --section Occupancy -k kernel_low_occupancy ./nsight_profiling
+```
+
+### 第 3 步：按诊断信号做代码决策（典型判读路径）
+
+| 观察到的 `ncu` 现象 | 真实瓶颈原因 | 正确的代码修改方向 | 错误的优化动作（反例） |
+| :--- | :--- | :--- | :--- |
+| `Memory Throughput > 80%`，`Compute < 15%` | 显存带宽饱和 | 算子融合（省中间张量读写）、用 `float4` 减事务数 | 盲目做循环展开或改用 `fma` |
+| `Achieved Occupancy` 偏低且提示 `Limited by Registers` | 单线程寄存器过多导致活跃 Warp 不足 | 拆小累加器、合理加 `__launch_bounds__(256, 2)` 提示编译器控制寄存器上限 | 只调小 Block Size 而不控制单线程寄存器数 |
+| `Warp Stall: Long Scoreboard` 占比极高 | 频繁等待 Global Memory 数据返回 | 引入 Shared Memory 分块缓存（Day 6）或 `cp.async` 双缓冲预取（Day 91） | 无视访存延迟直接堆更多计算 |
+| `L1/TEX Cache Hit Rate` 低、`Sectors/Request` 远大于 `4` | 非合并跨步访存或 32-way Bank Conflict | 重排为合并访问（Day 7）或对 Shared Memory 加 `+1` Padding（Day 4） | 继续增大 Grid/Block 规模 |
+
+---
+
 ## 验收标准
 
 完成本天学习后，运行 `nsight_profiling.exe`，你应当能够观察到并解释以下现象，才算真正掌握：

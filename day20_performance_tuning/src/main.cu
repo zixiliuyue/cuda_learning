@@ -76,6 +76,18 @@ __global__ void v4_float4(const float4* a, const float4* b, float4* c, int n)
     }
 }
 
+/**
+ * @brief  统一计算有效带宽并打印性能行，避免多组 benchmark 重复实现指标公式
+ */
+double report_bandwidth_result(const char* name, GpuTimer* timer, int iterations, int n)
+{
+    double avg_ms = gpu_timer_get_elapsed_ms(timer) / iterations;
+    // 向量加法每次迭代读 2 个 float + 写 1 个 float = 3 * n * sizeof(float)
+    double bandwidth = (3.0 * n * sizeof(float) / (1024.0 * 1024.0 * 1024.0)) / (avg_ms / 1000.0);
+    printf("  %-20s | %8.3f ms | %8.2f GB/s\n", name, avg_ms, bandwidth);
+    return avg_ms;
+}
+
 double benchmark_kernel(void (*kernel)(const float*, const float*, float*, int),
                         const float* d_a, const float* d_b, float* d_c,
                         int n, int grid, int block, const char* name)
@@ -96,9 +108,47 @@ double benchmark_kernel(void (*kernel)(const float*, const float*, float*, int),
     cudaDeviceSynchronize();
     gpu_timer_stop(&timer);
 
-    double avg_ms = gpu_timer_get_elapsed_ms(&timer) / iterations;
-    double bandwidth = (3.0 * n * sizeof(float) / (1024.0 * 1024.0 * 1024.0)) / (avg_ms / 1000.0);
-    printf("  %-20s | %8.3f ms | %8.2f GB/s\n", name, avg_ms, bandwidth);
+    double avg_ms = report_bandwidth_result(name, &timer, iterations, n);
+
+    gpu_timer_destroy(&timer);
+    return avg_ms;
+}
+
+/**
+ * @brief  实测 float4 向量化版本并校验元素数量为 4 的倍数
+ * @details cudaMalloc 返回至少 256 字节对齐的指针，可安全转换为 float4*；
+ *          但需确保 n 为 4 的倍数，否则尾部不足 4 个元素需另行处理。
+ */
+double benchmark_float4_kernel(const float* d_a, const float* d_b, float* d_c,
+                               int n, int block, const char* name)
+{
+    if (n % 4 != 0)
+    {
+        printf("  %-20s | 跳过（元素数 %d 非 4 的倍数）\n", name, n);
+        return -1.0;
+    }
+
+    int vec_count = n / 4;
+    int grid = (vec_count + block - 1) / block;
+    const float4* va = (const float4*)d_a;
+    const float4* vb = (const float4*)d_b;
+    float4* vc = (float4*)d_c;
+
+    GpuTimer timer;
+    gpu_timer_init(&timer);
+    v4_float4<<<grid, block>>>(va, vb, vc, n);
+    CHECK_KERNEL_ERROR();
+
+    int iterations = 50;
+    gpu_timer_start(&timer);
+    for (int i = 0; i < iterations; i++)
+    {
+        v4_float4<<<grid, block>>>(va, vb, vc, n);
+    }
+    gpu_timer_stop(&timer);
+    CHECK_KERNEL_ERROR();
+
+    double avg_ms = report_bandwidth_result(name, &timer, iterations, n);
 
     gpu_timer_destroy(&timer);
     return avg_ms;
@@ -140,9 +190,7 @@ int main(void)
     benchmark_kernel(v1_naive, d_a, d_b, d_c, n, grid1, 256, "V1 朴素 ");
     benchmark_kernel(v2_unroll, d_a, d_b, d_c, n, grid1 / 4 + 1, 256, "V2 循环展开 ");
     benchmark_kernel(v3_restrict, d_a, d_b, d_c, n, grid1, 256, "V3 restrict");
-
-    // float4 版本需要不同的参数类型
-    printf("  %-20s | %8s | %8s\n", "V4 float4", "需要类型转换 ", "向量化加载 ");
+    benchmark_float4_kernel(d_a, d_b, d_c, n, 256, "V4 float4");
 
     printf("\n=============================================================\n");
     printf("                        调优方法论                            \n");

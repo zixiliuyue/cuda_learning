@@ -97,6 +97,28 @@ if TRITON_AVAILABLE:
 # ============================================================
 if TORCH_AVAILABLE:
 
+    def _gelu_fwd_impl(x):
+        """共享前向实现：有 Triton+CUDA 时走真实内核，否则走等价 PyTorch 计算。"""
+        if TRITON_AVAILABLE and x.is_cuda:
+            y = torch.empty_like(x)
+            _launch(gelu_fwd_kernel, x.contiguous(), y, n_elements=x.numel())
+            return y
+        return torch.nn.functional.gelu(x, approximate="tanh")
+
+    def _gelu_bwd_impl(x, grad_out):
+        """共享反向实现：供 autograd.Function 与 torch.library.custom_op 共同复用。"""
+        if TRITON_AVAILABLE and x.is_cuda:
+            grad_in = torch.empty_like(x)
+            _launch(gelu_bwd_kernel, x.contiguous(), grad_out.contiguous(),
+                    grad_in, n_elements=x.numel())
+            return grad_in
+        c = _GELU_C
+        x2 = x * x
+        u = c * (x + 0.044715 * x * x2)
+        t = torch.tanh(u)
+        du_dx = c * (1.0 + 3.0 * 0.044715 * x2)
+        return grad_out * (0.5 * (1.0 + t) + 0.5 * x * (1.0 - t * t) * du_dx)
+
     class TritonGELU(torch.autograd.Function):
         """把 Triton GELU 接入 PyTorch 自动微分。
 
@@ -108,30 +130,12 @@ if TORCH_AVAILABLE:
         @staticmethod
         def forward(ctx, x):
             ctx.save_for_backward(x)
-            if TRITON_AVAILABLE and x.is_cuda:
-                y = torch.empty_like(x)
-                xc = x.contiguous()
-                _launch(gelu_fwd_kernel, xc, y, n_elements=x.numel())
-                return y
-            # 无 GPU/Triton：用 torch 等价前向（保证契约可跑通、可校验）
-            return torch.nn.functional.gelu(x, approximate="tanh")
+            return _gelu_fwd_impl(x)
 
         @staticmethod
         def backward(ctx, grad_out):
             (x,) = ctx.saved_tensors
-            if TRITON_AVAILABLE and x.is_cuda:
-                grad_in = torch.empty_like(x)
-                _launch(gelu_bwd_kernel, x.contiguous(), grad_out.contiguous(),
-                        grad_in, n_elements=x.numel())
-                return grad_in
-            # 无 GPU/Triton：用解析梯度公式（与 Triton 反向 kernel 完全一致）
-            c = _GELU_C
-            x2 = x * x
-            u = c * (x + 0.044715 * x * x2)
-            t = torch.tanh(u)
-            du_dx = c * (1.0 + 3.0 * 0.044715 * x2)
-            dgelu = 0.5 * (1.0 + t) + 0.5 * x * (1.0 - t * t) * du_dx
-            return grad_out * dgelu
+            return _gelu_bwd_impl(x, grad_out)
 
     def triton_gelu(x):
         """函数式入口，等价于一个可微算子。"""
@@ -142,6 +146,37 @@ if TORCH_AVAILABLE:
 
         def forward(self, x):
             return TritonGELU.apply(x)
+
+    # ------------------------------------------------------------
+    # 现代 PyTorch 2.4+ 推荐写法：torch.library.custom_op + register_fake
+    # 解决纯 autograd.Function 接入 torch.compile(fullgraph=True) 时的 Graph Break 问题
+    # ------------------------------------------------------------
+    HAS_CUSTOM_OP = hasattr(torch, "library") and hasattr(torch.library, "custom_op")
+    if HAS_CUSTOM_OP:
+
+        @torch.library.custom_op("cuda_learning::triton_gelu", mutates_args=())
+        def triton_gelu_op(x: "torch.Tensor") -> "torch.Tensor":
+            """注册为无副作用的一等 PyTorch 算子，使 torch.compile 可完整追踪计算图。"""
+            return _gelu_fwd_impl(x)
+
+        @triton_gelu_op.register_fake
+        def _(x: "torch.Tensor") -> "torch.Tensor":
+            # FakeTensor 阶段不执行真实核函数，仅推导出与输入同 shape/dtype/device 的元信息
+            return torch.empty_like(x)
+
+        def _triton_gelu_setup_context(ctx, inputs, output):
+            (x,) = inputs
+            ctx.save_for_backward(x)
+
+        def _triton_gelu_backward(ctx, grad_out):
+            (x,) = ctx.saved_tensors
+            return _gelu_bwd_impl(x, grad_out)
+
+        # 通过 register_autograd 绑定反向，替代单独的 autograd.Function 子类
+        triton_gelu_op.register_autograd(
+            _triton_gelu_backward,
+            setup_context=_triton_gelu_setup_context,
+        )
 
 
 # ============================================================
@@ -247,6 +282,22 @@ def main():
     xm = torch.randn(16, device=device)
     _ = mod(xm)
     print("[nn.Module] TritonGELUModule 可像 nn.GELU 一样直接调用 ✓")
+
+    # 现代 PyTorch custom_op + torch.compile(fullgraph=True) 验证（若环境支持）
+    if HAS_CUSTOM_OP:
+        xc1 = x1.detach().clone().requires_grad_(True)
+        yc1 = triton_gelu_op(xc1)
+        (yc1 * yc1).sum().backward()
+        custom_ok = (yc1 - y2).abs().max().item() < 1e-3 and (xc1.grad - x2.grad).abs().max().item() < 1e-3
+        print("[custom_op] torch.library.custom_op 前向+反向校验: " + ("通过 ✓" if custom_ok else "失败 ✗"))
+        if hasattr(torch, "compile"):
+            try:
+                compiled_op = torch.compile(triton_gelu_op, fullgraph=True)
+                yc2 = compiled_op(x1.detach())
+                print("[torch.compile] fullgraph=True 无图打断捕获通过 ✓, max_diff=",
+                      f"{(yc2 - y2).abs().max().item():.2e}")
+            except Exception as exc:
+                print(f"[torch.compile] 当前环境跳过 fullgraph 编译演示: {exc}")
 
     print()
     print(SEP)

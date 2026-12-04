@@ -70,10 +70,25 @@ python python/cutlass_intro.py
 ### 真实 CUTLASS（Linux + NVIDIA GPU）
 
 ```bash
-git clone https://github.com/NVIDIA/cutlass
-nvcc -I cutlass/include -arch=sm_80 gemm.cu -o gemm   # 见脚本内 C++ 骨架
-# 或用 Python 封装：
-pip install nvidia-cutlass
+git clone --depth 1 https://github.com/NVIDIA/cutlass.git
+nvcc -O3 -std=c++17 -arch=sm_80 -I cutlass/include -I cutlass/tools/util/include cutlass_gemm_demo.cu -o cutlass_gemm_demo
+```
+
+参考 `cutlass_gemm_demo.cu` 核心模板调用骨架（FP16 输入、FP32 累加的 Tensor Core GEMM）：
+
+```cpp
+#include <cutlass/gemm/device/gemm.h>
+
+using Gemm = cutlass::gemm::device::Gemm<
+    cutlass::half_t, cutlass::layout::RowMajor,     // A 精度与布局
+    cutlass::half_t, cutlass::layout::RowMajor,     // B 精度与布局
+    float,           cutlass::layout::RowMajor,     // C/D 输出精度与布局
+    float,                                          // Tensor Core 内部累加精度
+    cutlass::arch::OpClassTensorOp,                 // 指定走 Tensor Core 而非 CUDA Core
+    cutlass::arch::Sm80                             // Ampere 架构（支持 cp.async 多级流水）
+>;
+
+// 构造参数并调用：gemm_op({{M, N, K}, {d_A, K}, {d_B, N}, {d_C, N}, {d_D, N}, {alpha, beta}})
 ```
 
 ### Windows

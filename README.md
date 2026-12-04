@@ -114,11 +114,12 @@ python hello_cuda.py
 | **第六阶段: 进阶专题** | Day 31-35 | Flash Attention、cuSPARSE、CUDA IPC、内存池、Nsight 分析 |
 | **第七阶段: Python 封装** | Day 36-38 | pybind11、ctypes、Cython 三种 CUDA Python 封装方式 |
 | **第八阶段: 扩展实战** | **Day 39-40** | **NCCL 多GPU通信、PyTorch CUDA Extension 完整实战** |
+| **第九阶段: 现代算子与推理补强** | **Day 91-94** | **Tensor Core (`wmma`+`cp.async`)、CUDA Graph、AI 代码排错靶场、PagedAttention 原生 CUDA Kernel** |
 
 > 📖 完整的每日目标、阶段承接关系与 40 天总目标见 [CUDA_40天学习大纲.md](CUDA_40天学习大纲.md)。
 > ✅ 每个阶段结束时用 [STAGE_CHECKLISTS.md](STAGE_CHECKLISTS.md) 自评是否可进入下一阶段。
 > 每个 `dayXX/README.md` 都包含「学习目标 / 核心概念 / 验收标准 / 动手挑战」，全部 40 天已补齐。
-> 🚀 想进一步走向 AI Infra（大模型训练/推理/部署）？见进阶扩展路线 [CUDA_进阶大纲_Day41-90.md](CUDA_进阶大纲_Day41-90.md)（Triton / LLM 推理 / 模型压缩 / 分布式训练 / 通信存储）。
+> 🚀 想进一步走向 AI Infra（大模型训练/推理/部署）？见进阶扩展路线 [CUDA_进阶大纲_Day41-90.md](CUDA_进阶大纲_Day41-90.md)（Triton / LLM 推理 / 模型压缩 / 分布式训练 / 通信存储 + Day 91-94 现代硬件与 AI 审阅补强）。
 
 ---
 

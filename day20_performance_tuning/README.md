@@ -63,7 +63,7 @@ double bandwidth = (3.0 * n * sizeof(float) / GB) / (avg_ms / 1000.0);
 - **`__restrict__`**：告诉编译器 `a/b/c` 指针不重叠，可放心重排/合并访存、启用只读缓存。
 - **`float4`**：把 4 个 float 打包成一次 128 bit 事务，减少访存指令数、提升带宽利用率。
 
-> 注意：`main` 中真正跑 benchmark 的是 V1/V2/V3（[main.cu](file:///f:/code/cuda_learning/day20_performance_tuning/src/main.cu#L139-L142)）；V4 因为参数类型是 `float4*` 与 benchmark 的函数签名不兼容，源码里仅打印说明（"需要类型转换"），把它的实测留作练习。
+> 注意：`main` 中已同时对 V1/V2/V3 和 V4 `float4` 版本（见 `benchmark_float4_kernel`）执行实测；其中 V4 要求指针 16 字节对齐且元素数 `n` 为 4 的倍数（`cudaMalloc` 默认满足 256 字节对齐，非 4 整数倍时需补充尾部处理）。
 
 ### 4. Block Size 与占用率（Python 版）
 

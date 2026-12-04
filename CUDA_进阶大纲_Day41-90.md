@@ -229,6 +229,28 @@
 
 ---
 
+## 第十四阶段：现代硬件指令、推理系统特性与 AI 协同审阅补强 (Day 91-94)
+
+> **阶段目标**：补齐标量 CUDA Core 到现代 Tensor Core/异步流水、Decode 启动开销消除、原生分页注意力算子及“审阅 AI 生成 CUDA 代码”之间的实战缺口。
+
+### Day 91: Tensor Core (`wmma`) 与 `cp.async` 双缓冲 GEMM
+- **目标**: 掌握 `nvcuda::wmma` 硬件矩阵乘与 Ampere `cp.async` 2-stage 软件流水线
+- **实战**: 同场对比标量分块 / WMMA 基础版 / `cp.async` 双缓冲版（`day91_tensor_core_wmma/src/main.cu`）
+
+### Day 92: CUDA Graph 捕获与重放
+- **目标**: 理解并消除 LLM Decode 阶段碎小 Kernel 的 CPU Launch Overhead，掌握动态 Shape 分桶思路
+- **实战**: `cudaStreamBeginCapture` 捕获 80 步小 Kernel 链并一次 `cudaGraphLaunch` 重放
+
+### Day 93: AI 代码审阅与排错靶场（Code Review Lab）
+- **目标**: 识别 AI 写 CUDA 时高频出现的分支 `__syncthreads()` 死锁、写竞态、尾部越界与 `float4` 未对齐问题
+- **实战**: 对照 Bad/Good Kernel，并掌握 `compute-sanitizer --tool memcheck/racecheck/synccheck`
+
+### Day 94: PagedAttention 原生 CUDA Decode Kernel
+- **目标**: 将 Day 31 Online Softmax 与 Day 50 `block_tables` 分页池融合为真正的 GPU Decode 算子
+- **实战**: 乱序分配物理块 + Warp 洗牌归约点积 + CPU 两遍 Softmax 参考校验
+
+---
+
 ## 实施顺序
 
 按见效速度与硬件可行性，落地顺序为：

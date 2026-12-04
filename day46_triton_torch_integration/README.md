@@ -113,7 +113,7 @@ cd day46_triton_torch_integration
 3. **`.apply` 调用**：`MyOp.apply(x)` 而非 `MyOp()(x)`。
 4. **梯度校验**：对比 PyTorch autograd 的 forward 值与 `.grad`，两者都应一致。
 5. **nn.Module 接入**：在 `Module.forward` 里调 `MyOp.apply`，即可替换标准算子。
-6. **torch.compile**：自定义 Function 可被计算图捕获并进一步融合优化。
+6. **torch.library.custom_op（PyTorch 2.4+ 现代规范）**：单纯继承 `torch.autograd.Function` 在 `torch.compile(fullgraph=True)` 下容易触发 Graph Break（图打断）。通过 `@torch.library.custom_op` 注册一等算子、用 `@op.register_fake` 声明形状/类型推导（FakeTensor）、再用 `op.register_autograd` 绑定反向，才能让自定义 Triton/CUDA 算子无缝参与完整计算图编译和自动求导。
 
 ---
 

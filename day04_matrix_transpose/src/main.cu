@@ -35,6 +35,9 @@
 #define MATRIX_COLS 1024
 #define BLOCK_SIZE_X 16
 #define BLOCK_SIZE_Y 16
+// Shared Memory 分块转置采用 32x32 Tile（对应 GPU 32 个 Bank，便于直观暴露 32-way Bank Conflict）
+#define TILE_DIM 32
+#define TILE_BLOCK_ROWS 8
 #define TOLERANCE 1e-5f
 
 /* ============================================================
@@ -101,6 +104,47 @@ __global__ void matrix_transpose_kernel_debug(const float* d_in, float* d_out,
         {
             printf("  [Debug] Thread(%d,%d): in[%d]=%.4f -> out[%d]\n",
                    threadIdx.x, threadIdx.y, in_idx, val, out_idx);
+        }
+    }
+}
+
+/**
+ * @brief  Shared Memory 分块转置 Kernel（通过模板参数 PAD 控制是否消除 Bank Conflict）
+ * @tparam PAD  共享内存列填充大小：0 表示无 padding（按列读取时产生 32-way Bank Conflict）；
+ *              1 表示每行多分配 1 个 float，使相邻行同一列错开 1 个 Bank，消除冲突。
+ */
+template <int PAD>
+__global__ void matrix_transpose_shared_kernel(const float* d_in, float* d_out,
+                                               int width, int height)
+{
+    // 使用 PAD=1 时每行跨度为 33，33 与 32 互质，列访问映射到全部 32 个不同 Bank
+    __shared__ float tile[TILE_DIM][TILE_DIM + PAD];
+
+    int x = blockIdx.x * TILE_DIM + threadIdx.x;
+    int y = blockIdx.y * TILE_DIM + threadIdx.y;
+
+    // 阶段 1：同一 Warp 按行连续读取全局内存（合并读），写入共享内存对应位置
+    for (int j = 0; j < TILE_DIM; j += TILE_BLOCK_ROWS)
+    {
+        if (x < width && (y + j) < height)
+        {
+            tile[threadIdx.y + j][threadIdx.x] = d_in[(y + j) * width + x];
+        }
+    }
+
+    // 必须等待整个 Block 完成加载，再跨行列读取共享内存；且此处不可放在条件分支内以免死锁
+    __syncthreads();
+
+    // 转置后的输出坐标：交换 Block 在 Grid 中的 (x, y) 索引，但线程组内仍保持 threadIdx.x 连续写
+    int out_x = blockIdx.y * TILE_DIM + threadIdx.x;
+    int out_y = blockIdx.x * TILE_DIM + threadIdx.y;
+
+    // 阶段 2：交换行列下标从共享内存读取，再按连续地址写回全局内存（合并写）
+    for (int j = 0; j < TILE_DIM; j += TILE_BLOCK_ROWS)
+    {
+        if (out_x < height && (out_y + j) < width)
+        {
+            d_out[(out_y + j) * height + out_x] = tile[threadIdx.x][threadIdx.y + j];
         }
     }
 }
@@ -279,6 +323,46 @@ int main(void)
     int is_correct = compare_float_arrays(h_out, h_out_ref, num_elements, TOLERANCE);
 
     print_matrix_corner(h_out, MATRIX_ROWS, MATRIX_COLS, "[主机] 转置结果 ", 4);
+
+    /* --------------------------------------------------------
+     *  优化对比：Shared Memory 合并写 vs +1 Padding 消 Bank Conflict
+     * -------------------------------------------------------- */
+    printf("\n[主机] 运行 Shared Memory 分块转置优化对比 ...\n");
+    dim3 tile_block(TILE_DIM, TILE_BLOCK_ROWS);
+    dim3 tile_grid(
+        (MATRIX_COLS + TILE_DIM - 1) / TILE_DIM,
+        (MATRIX_ROWS + TILE_DIM - 1) / TILE_DIM
+    );
+
+    // 清零输出缓冲区，防止残留上一次正确结果掩盖当前 Kernel 的 bug
+    CUDA_SAFE_CALL(cudaMemset(d_out, 0, bytes));
+    GpuTimer timer_smem, timer_padded;
+    gpu_timer_init(&timer_smem);
+    gpu_timer_init(&timer_padded);
+
+    gpu_timer_start(&timer_smem);
+    matrix_transpose_shared_kernel<0><<<tile_grid, tile_block>>>(d_in, d_out, MATRIX_COLS, MATRIX_ROWS);
+    gpu_timer_stop(&timer_smem);
+    CHECK_KERNEL_ERROR();
+    CUDA_SAFE_CALL(cudaMemcpy(h_out, d_out, bytes, cudaMemcpyDeviceToHost));
+    int smem_ok = compare_float_arrays(h_out, h_out_ref, num_elements, TOLERANCE);
+
+    CUDA_SAFE_CALL(cudaMemset(d_out, 0, bytes));
+    gpu_timer_start(&timer_padded);
+    matrix_transpose_shared_kernel<1><<<tile_grid, tile_block>>>(d_in, d_out, MATRIX_COLS, MATRIX_ROWS);
+    gpu_timer_stop(&timer_padded);
+    CHECK_KERNEL_ERROR();
+    CUDA_SAFE_CALL(cudaMemcpy(h_out, d_out, bytes, cudaMemcpyDeviceToHost));
+    int padded_ok = compare_float_arrays(h_out, h_out_ref, num_elements, TOLERANCE);
+
+    printf("  [对比] 朴素转置(非合并写)       : %.4f ms\n", gpu_timer_get_elapsed_ms(&timer_kernel));
+    printf("  [对比] Shared Mem(无 padding)   : %.4f ms (%s)\n",
+           gpu_timer_get_elapsed_ms(&timer_smem), smem_ok ? "通过" : "失败");
+    printf("  [对比] Shared Mem(+1 padding)   : %.4f ms (%s)\n",
+           gpu_timer_get_elapsed_ms(&timer_padded), padded_ok ? "通过" : "失败");
+    is_correct = is_correct && smem_ok && padded_ok;
+    gpu_timer_destroy(&timer_smem);
+    gpu_timer_destroy(&timer_padded);
 
     /* --------------------------------------------------------
      *  第八步：故意触发一个错误（教学演示）
