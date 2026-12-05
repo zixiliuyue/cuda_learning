@@ -38,7 +38,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26'
+          # 固定包含标准库安全修复的补丁版本，避免漏洞扫描使用旧工具链。
+          go-version: '1.26.11'
           cache-dependency-path: QingTian/go.sum
       - name: 依赖校验（go.mod/go.sum 一致性）
         run: go mod verify
