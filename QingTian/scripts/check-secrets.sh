@@ -28,30 +28,62 @@ PATTERNS=(
 )
 
 # 允许的占位符/示例白名单（命中这些则不算敏感）。
-ALLOWLIST='change-me|<[A-Z_]+>|\$\{[A-Z_]+|example\.com|minioadmin|127\.0\.0\.1|0\.0\.0\.0|192\.168\.1\.100|your-|placeholder|dummy|test'
+ALLOWLIST='change-me|<[A-Z_]+>|\$\{[A-Z_]+|example\.com|minioadmin|127\.0\.0\.1|0\.0\.0\.0|192\.168\.1\.100|your-|placeholder|dummy'
+
+# 只对命中片段应用占位符规则，文件名及同一行的注释不能豁免真实密钥。
+is_allowed() {
+  local line="$1" pat="$2" file="$3" matched
+  # 私钥和 AWS 密钥没有合法占位符；即使同一行出现示例字样也必须拦截。
+  if [[ "$pat" == *'PRIVATE KEY'* || "$pat" == 'AKIA'* ]]; then return 1; fi
+  matched=$(printf '%s\n' "$line" | grep -Eio -- "$pat" || true)
+  if [[ "$file" == */i18n/locales/* ]] && printf '%s\n' "$line" | grep -Eiq -- "^[[:space:]]*confirmPassword:[[:space:]]*'Confirm Password',[[:space:]]*$"; then return 0; fi
+  # 英文翻译仅允许明确的 Password 文案，不豁免整个 i18n 目录。
+  if [[ "$file" == */i18n/locales/* && "$matched" =~ ^[Pp]assword:[[:space:]]*[\'\"][Pp]assword$ ]]; then return 0; fi
+  [[ -n "$matched" ]] && printf '%s\n' "$matched" | grep -Eiq -- "$ALLOWLIST"
+}
 
 scan_text() {
   local text="$1" file="$2" found=0
   for pat in "${PATTERNS[@]}"; do
+    # 程序源码中未加引号的赋值通常是变量引用，字符串赋值仍执行检测。
+    if [[ ( "$file" == *.go || "$file" == *.js || "$file" == *.vue ) && "$pat" == *'password|passwd|secret|api'* ]]; then
+      pat='(password|passwd|secret|api[_-]?key|access[_-]?key|token)[[:space:]]*[:=][[:space:]]*["'"'"'][A-Za-z0-9/+_-]{6,}'
+    fi
     while IFS= read -r line; do
       [ -z "$line" ] && continue
+      # 文档中通过对象方法读取变量的示例不是硬编码凭据。
+      if [[ "$file" == *.md && "$pat" == *'password|passwd|secret|api'* ]] && printf '%s\n' "$line" | grep -Eiq -- '(password|passwd|secret|api[_-]?key|access[_-]?key|token)[[:space:]]*[:=][[:space:]]*[A-Za-z_][A-Za-z0-9_]*\.'; then continue; fi
       # 命中白名单则跳过
-      if echo "$line" | grep -Eiq "$ALLOWLIST"; then continue; fi
+      if is_allowed "$line" "$pat" "$file"; then continue; fi
       echo "  [疑似敏感] $file: $line"
       found=1
-    done < <(echo "$text" | grep -Eino "$pat" || true)
+    # 使用 -- 防止以连字符开头的私钥规则被 grep 当成命令行选项。
+    # 保留完整行供白名单判断；只输出匹配片段会丢失占位符等上下文。
+    done < <(printf '%s\n' "$text" | grep -Ein -- "$pat" || true)
   done
   return $found
 }
 
 RC=0
 if [ "${1:-}" = "--all" ]; then
-  # 全量扫描已跟踪的文本文件
-  while IFS= read -r f; do
-    [ -f "$f" ] || continue
-    content=$(cat "$f" 2>/dev/null || true)
-    scan_text "$content" "$f" || RC=1
-  done < <(git ls-files)
+  # git grep 自动跳过二进制文件，并只扫描已跟踪文件，避免逐文件启动多个进程。
+  for pat in "${PATTERNS[@]}"; do
+    while IFS= read -r line; do
+      [ -z "$line" ] && continue
+      # 剥离 git grep 的文件名及行号，再根据命中内容判断占位符。
+      file=${line%%:*}
+      content=${line#*:}; content=${content#*:}
+      if is_allowed "$content" "$pat" "$file"; then continue; fi
+      # 程序源码仅过滤变量引用，带引号的硬编码值仍须检测。
+      if [[ ( "$line" == *.go:* || "$line" == *.js:* || "$line" == *.vue:* ) && "$pat" == *'password|passwd|secret|api'* ]]; then
+        printf '%s\n' "$line" | grep -Eiq -- '(password|passwd|secret|api[_-]?key|access[_-]?key|token)[[:space:]]*[:=][[:space:]]*["'"'"'][A-Za-z0-9/+_-]{6,}' || continue
+      fi
+      # 仅对赋值规则忽略界面翻译和文档中的对象方法调用示例。
+      if [[ "$line" == *.md:* && "$pat" == *'password|passwd|secret|api'* ]] && printf '%s\n' "$line" | grep -Eiq -- '(password|passwd|secret|api[_-]?key|access[_-]?key|token)[[:space:]]*[:=][[:space:]]*[A-Za-z_][A-Za-z0-9_]*\.'; then continue; fi
+      printf '  [疑似敏感] %s\n' "$line"
+      RC=1
+    done < <(git grep -I -n -i -E -e "$pat" -- || true)
+  done
 else
   # 仅扫描暂存区改动
   while IFS= read -r f; do

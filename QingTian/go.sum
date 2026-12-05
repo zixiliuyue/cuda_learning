@@ -676,5 +676,5 @@ sigs.k8s.io/yaml v1.1.0/go.mod h1:UJmg0vDUVViEyp3mgSv9WPwZCDxu4rQW1olrI1uml+o=
 sigs.k8s.io/yaml v1.2.0/go.mod h1:yfXDCHCao9+ENCvLSE62v9VSji2MKu5jeNfTrofGhJc=
 sigs.k8s.io/yaml v1.6.0 h1:G8fkbMSAFqgEFgh4b1wmtzDnioxFCUgTZhlbj5P9QYs=
 sigs.k8s.io/yaml v1.6.0/go.mod h1:796bPqUfzR/0jLAl6XjHl3Ck7MiyVv8dbTdyT3/pMf4=
-volcano.sh/apis v1.19.6 h1:rxy9r51CHZ7DcO2DCb0bwH0Dz4gHwcFq15AVPNPjjcQ=
-volcano.sh/apis v1.19.6/go.mod h1:2YeVfIbRpiDQlnJ0PBVB9XWhJC4SrwdV2bcTKS4IsUs=
+volcano.sh/apis v1.16.1 h1:SzqTFYgFXuLarti6DatuqblVox63vgDU8F7zb975K1k=
+volcano.sh/apis v1.16.1/go.mod h1:7kdFt7kCDV14OP+y9YLjYDbbJNEQAcIoxiTg/XBQPaU=
