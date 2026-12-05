@@ -1,34 +1,42 @@
 @echo off
+setlocal
 chcp 65001 >nul
-REM =============================================================================
-REM Day 34: 自定义 GPU 内存池 — Windows 一键编译脚本
-REM =============================================================================
-REM 使用 nvcc 直接编译，指定 sm_120（Blackwell）架构 与 /utf-8 选项
-REM 前提条件: 已安装 CUDA Toolkit 13+ 和 Visual Studio 2022
-REM =============================================================================
+REM ============================================================================
+REM 用途：构建 Day 34：自定义 GPU 内存池。
+REM 执行目录：任意；所有输入与输出路径均以脚本所在目录为基准。
+REM 前置依赖：CUDA Toolkit 13+ (sm_120)、nvcc 和 MSVC 2022。
+REM 输入参数：无；源码、目标架构和编译选项由本脚本指定。
+REM 执行流程：检查 nvcc、准备 build 目录，再直接编译 src\main.cu。
+REM 输出产物：build\memory_pool.exe。
+REM 执行说明：使用 nvcc 直接编译，目标架构为 Blackwell sm_120。
+REM 本脚本不自动运行程序、不删除已有构建文件。
+REM ============================================================================
+set "PROJECT_DIR=%~dp0"
+set "BUILD_DIR=%PROJECT_DIR%build"
 
-echo [Day 34] 正在编译 Memory Pool ...
-
-REM 检查 nvcc 是否可用
 where nvcc >nul 2>nul
-if %errorlevel% neq 0 (
-    echo [错误] 未找到 nvcc。请确保 CUDA Toolkit 已安装并在 PATH 中。
-    exit /b 1
-)
+if errorlevel 1 goto :missing_nvcc
+if not exist "%BUILD_DIR%" mkdir "%BUILD_DIR%"
+if errorlevel 1 goto :mkdir_failed
 
-REM 创建构建目录
-if not exist build mkdir build
-
-REM 使用 nvcc 直接编译（sm_120 架构，/utf-8 处理中文源码）
+REM 使用基于脚本目录的绝对路径编译源码和公共头文件。
 nvcc -arch=sm_120 -O3 -std=c++14 ^
-     -Xcompiler "/utf-8" ^
-     -I..\common\include ^
-     -I common\include ^
-     src\main.cu -o build\memory_pool.exe
+    -Xcompiler "/utf-8" -Xcudafe=--unicode_source_kind=UTF-8 -Xcicc=--unicode_source_kind=UTF-8 ^
+    -I "%PROJECT_DIR%..\common\include" -I "%PROJECT_DIR%common\include" ^
+    "%PROJECT_DIR%src\main.cu" -o "%BUILD_DIR%\memory_pool.exe"
+if errorlevel 1 goto :compile_failed
+echo [Day 34] 编译成功。
+echo 产物："%BUILD_DIR%\memory_pool.exe"
+endlocal & exit /b 0
 
-if %errorlevel% neq 0 (
-    echo [错误] 编译失败。
-    exit /b 1
-)
+:missing_nvcc
+echo [错误] 未找到 nvcc，请安装 CUDA Toolkit 并检查 PATH。
+endlocal & exit /b 1
 
-echo [Day 34] 编译成功！运行: .\build\memory_pool.exe
+:mkdir_failed
+echo [错误] 无法创建 build 目录。
+endlocal & exit /b 1
+
+:compile_failed
+echo [错误] nvcc 编译失败，请查看上方诊断。
+endlocal & exit /b 1

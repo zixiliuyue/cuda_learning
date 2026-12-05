@@ -25,6 +25,9 @@ endif()
 if(MSVC)
     add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/utf-8>)
     add_compile_options($<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=/utf-8>)
+    # nvcc 的 CUDA 前端也需显式按 UTF-8 解析源码中的中文字符串。
+    add_compile_options($<$<COMPILE_LANGUAGE:CUDA>:-Xcudafe=--unicode_source_kind=UTF-8>)
+    add_compile_options($<$<COMPILE_LANGUAGE:CUDA>:-Xcicc=--unicode_source_kind=UTF-8>)
 endif()
 
 add_executable(ai_code_review_lab src/main.cu)

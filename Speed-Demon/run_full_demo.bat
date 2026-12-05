@@ -1,139 +1,177 @@
 @echo off
+chcp 65001 >nul
+REM ============================================================================
+REM 用途：构建并启动 Go Web 示例，探测 API/pprof 端点，然后运行基准测试。
+REM 参数：无；服务默认监听 localhost:8080，路径均相对脚本目录。
+REM 依赖：Go、curl，以及项目中的检查和基准脚本。
+REM 输出与副作用：生成 demo_service.exe 并启动后台服务；服务会在脚本结束后继续运行。
+REM 注意：如需停止服务，只能依据本脚本记录的 PID 操作，不能按进程名全局结束。
+REM ============================================================================
+
 setlocal enabledelayedexpansion
 
 echo ========================================
-echo    Speed-Demon Full Demo Script
+echo    Speed-Demon 完整演示
 echo ========================================
 echo.
 
 set "PROJECT_ROOT=%~dp0"
 set "DEMO_DIR=%PROJECT_ROOT%03_projects\01_web_service"
 set "DEMO_PID="
+set "SCRIPT_EXIT=0"
 
 cd /d "%PROJECT_ROOT%"
 
-echo Step 1: Running code quality checks...
+echo 步骤 1：运行代码质量检查...
 echo ----------------------------------------
 if exist "%PROJECT_ROOT%run_all_checks.bat" (
     call "%PROJECT_ROOT%run_all_checks.bat"
+    if errorlevel 1 (
+        echo [错误] 代码质量检查未通过，停止后续演示。
+        set "SCRIPT_EXIT=1"
+        goto :end
+    )
 ) else (
-    echo Running go build ./...
+    echo 正在运行 go build ./...
     go build ./...
-    echo Running go vet ./...
+    if errorlevel 1 (
+        echo [错误] Go 编译失败。
+        set "SCRIPT_EXIT=1"
+        goto :end
+    )
+    echo 正在运行 go vet ./...
     go vet ./...
+    if errorlevel 1 (
+        echo [错误] go vet 检查失败。
+        set "SCRIPT_EXIT=1"
+        goto :end
+    )
 )
 echo.
 
-echo Step 2: Building web service...
+echo 步骤 2：编译 Web 服务...
 echo ----------------------------------------
 cd /d "%DEMO_DIR%"
 go build -o demo_service.exe main.go
 if !errorlevel! equ 0 (
-    echo [OK] Build successful
+    echo [通过] Web 服务编译成功。
 ) else (
-    echo [ERROR] Build failed
+    echo [错误] Web 服务编译失败。
+    set "SCRIPT_EXIT=1"
     goto :end
 )
 echo.
 
-echo Step 3: Starting web service on port 8080...
+echo 步骤 3：在端口 8080 启动 Web 服务...
 echo ----------------------------------------
-start /B cmd /C "cd /d %DEMO_DIR% && demo_service.exe"
+REM 直接启动本次构建的服务并记录 PID，避免之后误匹配其他同名进程。
+for /f "delims=" %%P in ('powershell.exe -NoProfile -Command "$p = Start-Process -FilePath '%DEMO_DIR%\demo_service.exe' -WorkingDirectory '%DEMO_DIR%' -WindowStyle Hidden -PassThru; $p.Id"') do set "DEMO_PID=%%P"
+if not defined DEMO_PID (
+    echo [错误] 无法启动 Web 服务。
+    set "SCRIPT_EXIT=1"
+    goto :end
+)
 timeout /t 3 /nobreak >nul
 
-tasklist /FI "IMAGENAME eq demo_service.exe" 2>NUL | find /I /N "demo_service.exe">NUL
+tasklist /FI "PID eq !DEMO_PID!" /FO CSV /NH | findstr /c:"!DEMO_PID!" >nul
 if !errorlevel! equ 0 (
-    echo [OK] Service is running
-    for /f "tokens=2 delims=," %%a in ('tasklist /FI "IMAGENAME eq demo_service.exe" /FO CSV /NH') do (
-        set "DEMO_PID=%%a"
-        set "DEMO_PID=!DEMO_PID:~1,-1!"
-    )
-    echo Service PID: !DEMO_PID!
+    echo [通过] Web 服务已运行，PID：!DEMO_PID!
 ) else (
-    echo [ERROR] Service failed to start
+    echo [错误] Web 服务启动后立即退出。
+    set "SCRIPT_EXIT=1"
     goto :end
 )
 echo.
 
-echo Step 4: Testing API endpoints...
+echo 步骤 4：检查 API 接口...
 echo ----------------------------------------
 where curl >nul 2>nul
 if !errorlevel! equ 0 (
-    echo Testing GET /health...
-    curl -s http://localhost:8080/health
+    echo 正在检查 GET /health...
+    curl --fail --silent --show-error "http://localhost:8080/health"
+    if errorlevel 1 set "SCRIPT_EXIT=1"
     echo.
     
-    echo Testing GET /metrics...
-    curl -s http://localhost:8080/metrics
+    echo 正在检查 GET /metrics...
+    curl --fail --silent --show-error "http://localhost:8080/metrics"
+    if errorlevel 1 set "SCRIPT_EXIT=1"
     echo.
     
-    echo Testing POST /api/data...
-    curl -s -X POST http://localhost:8080/api/data -H "Content-Type: application/json" -d "{\"test\": \"data\"}"
+    echo 正在检查 POST /api/data...
+    curl --fail --silent --show-error -X POST "http://localhost:8080/api/data" -H "Content-Type: application/json" -d "{\"test\": \"data\"}"
+    if errorlevel 1 set "SCRIPT_EXIT=1"
     echo.
 ) else (
-    echo curl not found, skipping API tests
+    echo [跳过] 未找到 curl，无法检查 API 接口。
+    set "SCRIPT_EXIT=1"
 )
 echo.
 
-echo Step 5: Collecting pprof profiles...
+echo 步骤 5：采集 pprof 性能数据...
 echo ----------------------------------------
 where curl >nul 2>nul
 if !errorlevel! equ 0 (
-    echo Collecting CPU profile ^(5 seconds^)...
-    curl -s "http://localhost:8080/debug/pprof/profile?seconds=5" > NUL
+    echo 正在采集 CPU 数据（5 秒）...
+    curl --fail --silent --show-error "http://localhost:8080/debug/pprof/profile?seconds=5" > NUL
     if !errorlevel! equ 0 (
-        echo [OK] CPU profile collected
+        echo [通过] CPU 数据采集完成。
     ) else (
-        echo [WARNING] CPU profile endpoint not available
+        echo [警告] CPU 数据接口不可用。
+        set "SCRIPT_EXIT=1"
     )
     
-    echo Collecting heap profile...
-    curl -s "http://localhost:8080/debug/pprof/heap" > NUL
+    echo 正在采集堆内存数据...
+    curl --fail --silent --show-error "http://localhost:8080/debug/pprof/heap" > NUL
     if !errorlevel! equ 0 (
-        echo [OK] Heap profile collected
+        echo [通过] 堆内存数据采集完成。
     ) else (
-        echo [WARNING] Heap profile endpoint not available
+        echo [警告] 堆内存数据接口不可用。
+        set "SCRIPT_EXIT=1"
     )
     
-    echo Collecting goroutine profile...
-    curl -s "http://localhost:8080/debug/pprof/goroutine" > NUL
+    echo 正在采集 goroutine 数据...
+    curl --fail --silent --show-error "http://localhost:8080/debug/pprof/goroutine" > NUL
     if !errorlevel! equ 0 (
-        echo [OK] Goroutine profile collected
+        echo [通过] goroutine 数据采集完成。
     ) else (
-        echo [WARNING] Goroutine profile endpoint not available
+        echo [警告] goroutine 数据接口不可用。
+        set "SCRIPT_EXIT=1"
     )
 ) else (
-    echo curl not found, skipping pprof collection
+    echo [跳过] 未找到 curl，无法采集 pprof 数据。
+    set "SCRIPT_EXIT=1"
 )
 echo.
 
-echo Step 6: Running benchmarks...
+echo 步骤 6：运行基准测试...
 echo ----------------------------------------
 cd /d "%PROJECT_ROOT%"
 if exist "%PROJECT_ROOT%run_all_benchmarks.bat" (
     call "%PROJECT_ROOT%run_all_benchmarks.bat"
+if errorlevel 1 set "SCRIPT_EXIT=1"
 ) else (
-    echo Benchmark script not found
+    echo [错误] 未找到基准测试脚本。
+    set "SCRIPT_EXIT=1"
 )
 echo.
 
 echo ========================================
-echo    Demo Complete!
+echo    演示流程结束
 echo ========================================
 echo.
-echo What was demonstrated:
-echo   1. Code quality checks ^(go build, go vet, gofmt^)
-echo   2. Web service startup and API testing
-echo   3. Pprof profiling ^(CPU, heap, goroutine^)
-echo   4. Benchmark execution
+echo 本流程包含：
+echo   1. Go 编译、vet 和格式检查
+echo   2. Web 服务启动与 API 检查
+echo   3. pprof CPU、堆内存和 goroutine 数据采集
+echo   4. 基准测试
 echo.
-echo Useful commands:
-echo   View pprof UI: go tool pprof -http=:8081 http://localhost:8080/debug/pprof/heap
-echo   View trace:    go tool trace http://localhost:8080/debug/pprof/trace?seconds=10
+echo 查看性能数据的命令：
+echo   go tool pprof -http=:8081 http://localhost:8080/debug/pprof/heap
+echo   go tool trace http://localhost:8080/debug/pprof/trace?seconds=10
 echo.
-echo The web service is still running in background
-echo To stop it, run: taskkill /F /IM demo_service.exe
+echo Web 服务会在本脚本结束后继续运行。
+echo 仅停止本脚本启动的服务，可执行：taskkill /PID !DEMO_PID! /T /F
 echo.
 
 :end
-endlocal
+endlocal & exit /b %SCRIPT_EXIT%

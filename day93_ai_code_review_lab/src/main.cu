@@ -236,6 +236,6 @@ int main(void)
     free(h_in); free(h_out); free(h_ref);
 
     int all_ok = ok1 && ok2 && ok3 && ok4;
-    printf("\n[结论] %s\n\n", all_ok ? "全部 Code Review 修复用例通过！" : "存在失败项！");
+    printf(u8"\n[结论] %s\n\n", all_ok ? u8"全部 Code Review 修复用例通过！" : u8"存在失败项！");
     return all_ok ? 0 : 1;
 }

@@ -335,7 +335,7 @@ int main(void)
     dim3 db_block(32, 1);
     dim3 db_grid((N + 15) / 16, (M + 15) / 16);
     int ok3 = run_and_verify_gemm(
-        "3. WMMA + cp.async 双缓冲",
+        u8"3. WMMA + cp.async 双缓冲",
         [&]() { gemm_wmma_double_buffer_kernel<<<db_grid, db_block>>>(d_A, d_B, d_C, M, N, K); },
         d_C, h_C, h_ref, M, N, K);
 
@@ -345,6 +345,6 @@ int main(void)
     free(h_A); free(h_B); free(h_C); free(h_ref);
 
     int all_ok = ok1 && ok2 && ok3;
-    printf("\n[结论] %s\n\n", all_ok ? "全部 Tensor Core 版本校验通过！" : "存在校验失败项！");
+    printf(u8"\n[结论] %s\n\n", all_ok ? u8"全部 Tensor Core 版本校验通过！" : u8"存在校验失败项！");
     return all_ok ? 0 : 1;
 }

@@ -52,6 +52,38 @@ class TestBuildAll(unittest.TestCase):
         self.assertEqual(build_all.select_default_arch((10, 2)), "sm_75")
         self.assertEqual(build_all.select_default_arch(None), "sm_75")
 
+    def test_select_worker_count_respects_resource_limits(self):
+        """自动任务数受 CPU、内存预算和用户设置的并发上限共同约束。"""
+        gib = 1024 ** 3
+        self.assertEqual(build_all.select_worker_count(16, 16 * gib), 4)
+        self.assertEqual(build_all.select_worker_count(2, 32 * gib), 1)
+        self.assertEqual(build_all.select_worker_count(16, 5 * gib), 1)
+        with mock.patch("build_all.detect_available_memory_bytes", return_value=None):
+            self.assertEqual(build_all.select_worker_count(16), 1)
+        self.assertEqual(build_all.select_worker_count(16, 16 * gib, jobs_cap=2), 2)
+        self.assertEqual(build_all.select_worker_count(16, 16 * gib, jobs_cap=8), 4)
+
+    def test_detect_available_memory_uses_posix_sysconf(self):
+        """Linux/macOS 路径按可用物理页数和页大小计算内存。"""
+        values = {"SC_AVPHYS_PAGES": 100, "SC_PAGE_SIZE": 4096}
+        with mock.patch("build_all.os.name", "posix"):
+            with mock.patch("build_all.os.sysconf", create=True, side_effect=lambda key: values[key]):
+                self.assertEqual(build_all.detect_available_memory_bytes(), 409600)
+
+    def test_parse_arguments_keeps_arch_and_accepts_jobs_cap(self):
+        """原有架构位置参数兼容，并能读取并发上限。"""
+        args = build_all.parse_arguments(["sm_89", "--jobs", "2"])
+        self.assertEqual(args.arch, "sm_89")
+        self.assertEqual(args.jobs, 2)
+
+    def test_build_nvcc_command_enables_utf8_frontends_on_windows(self):
+        """Windows 编译命令同时将 MSVC 与 CUDA 前端输入编码设为 UTF-8。"""
+        with mock.patch("build_all.os.name", "nt"):
+            command = build_all.build_nvcc_command("sm_120", "main.cu", "main.exe")
+        self.assertIn("/utf-8", command)
+        self.assertIn("-Xcudafe=--unicode_source_kind=UTF-8", command)
+        self.assertIn("-Xcicc=--unicode_source_kind=UTF-8", command)
+
     def test_extract_failure_lines_captures_fatal_and_stdout(self):
         """失败提取应捕获 nvcc fatal、stdout 错误以及无关键词时的兜底输出。"""
         # 场景 1：nvcc 仅报 fatal（不含 error），必须能被保留

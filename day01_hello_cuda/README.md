@@ -146,3 +146,25 @@ A: 可能原因：
 1. **改变线程规模**：修改 `num_blocks` 和 `threads_per_block`（例如 2×16、8×4），重新运行，验证输出总行数始终等于两者乘积，并观察全局 ID 的连续性。
 2. **升级到二维 Grid**：将 `grid_dim` 改为 `dim3 grid_dim(2, 2)`，在 Kernel 中新增打印 `blockIdx.y`，观察二维 Block 索引的变化，理解 `gridDim.y` 的含义。
 3. **增加线程计算**：让每个线程在打印前计算并输出 `全局ID 的平方` 或所属 Warp 编号（`global_tid / 32`），体会「每个线程独立执行同一份代码」的 SIMT 模型。
+
+
+### 修复 Visual Studio 缺少 CUDA 集成
+
+如果 CMake 提示找不到 CUDA Toolkit 的 Visual Studio 集成，请先确认 CUDA 和 Visual Studio 已安装。以下示例需要在管理员 PowerShell 中执行；将两个占位路径改为本机对应目录，并根据 CUDA 版本调整文件名。命令会检查目标文件，避免覆盖已有文件。
+
+```powershell
+# 用途：安装已存在的 CUDA 13.1 Visual Studio 集成文件
+# 执行目录：任意；必须以管理员身份运行 PowerShell
+$src = '<CUDA Toolkit 目录>\extras\visual_studio_integration\MSBuildExtensions'
+$dst = '<Visual Studio 安装目录>\MSBuild\Microsoft\VC\v170\BuildCustomizations'
+$files = @('CUDA 13.1.props', 'CUDA 13.1.targets', 'CUDA 13.1.Version.props', 'CUDA 13.1.xml', 'Nvda.Build.CudaTasks.v13.1.dll')
+
+foreach ($file in $files) {
+    if (-not (Test-Path -LiteralPath (Join-Path $src $file))) { throw "源文件不存在：$file" }
+    if (Test-Path -LiteralPath (Join-Path $dst $file)) { throw "目标文件已存在，已停止：$file" }
+}
+foreach ($file in $files) {
+    Copy-Item -LiteralPath (Join-Path $src $file) -Destination (Join-Path $dst $file) -ErrorAction Stop
+}
+Write-Host 'CUDA 集成文件安装完成'
+```

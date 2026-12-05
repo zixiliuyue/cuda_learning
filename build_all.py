@@ -7,11 +7,13 @@ build_all.py  —  CUDA 40+天项目 一键编译验证脚本（无需 CMake）
 功能：
     自动定位 MSVC(Windows) 主机编译器环境，调用 nvcc 直接编译各天
     的 main.cu，并汇总每个项目的编译成功/失败情况。
+    默认按可用 CPU 和主机内存限制并发数，最多同时编译 4 个目标。
     这是本项目的"验收工具"——验收标准为：所有可独立编译的项目编译通过。
 
 用法：
     python build_all.py                 # 自动根据 nvcc 版本选择默认架构
     python build_all.py sm_89           # 手动指定目标架构（如 RTX 40 系 Ada）
+    python build_all.py --jobs 2        # 自动选择架构，并发上限设为 2
 
 环境要求：
     - 已安装 CUDA Toolkit（nvcc 在 PATH 中）；本项目在 CUDA 12.x / 13.x 上验证通过
@@ -24,11 +26,14 @@ CUDA 13 重要变化（本项目已全部适配）：
       singleToDoublePrecisionPerfRatio 字段被移除，改用 cudaDeviceGetAttribute
 ============================================================================
 """
+import argparse
 import os
 import re
 import sys
 import glob
 import subprocess
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 COMMON_INC = os.path.join(ROOT, "common", "include")
@@ -45,6 +50,13 @@ FALLBACK_ARCH = "sm_75"  # 更早 CUDA 版本或无法解析版本时回退到 T
 
 # 编译失败日志过滤关键词：涵盖 nvcc fatal、普通编译错误及常见链接器错误
 FAILURE_KEYWORDS = ("error", "fatal", "cannot find", "undefined reference")
+
+# 自动并发采用保守资源预算：最多 4 个任务，并为系统预留 2 GiB，
+# 每个 nvcc 任务按 2 GiB 主机内存估算，避免大工程同时编译挤占系统资源。
+MAX_AUTO_JOBS = 4
+MEMORY_RESERVE_BYTES = 2 * 1024 ** 3
+MEMORY_PER_JOB_BYTES = 2 * 1024 ** 3
+OUTPUT_LOCK = threading.Lock()
 
 # 需额外链接库/选项的特殊项目
 EXTRA_ARGS = {
@@ -152,15 +164,110 @@ def extract_failure_lines(stderr, stdout, returncode=1):
     return all_lines[-5:]
 
 
+def detect_available_memory_bytes():
+    """读取可用物理内存。
+
+    返回：可用内存字节数；平台接口不可用时返回 None。
+    """
+    if os.name == "nt":
+        try:
+            import ctypes
+
+            class MEMORYSTATUSEX(ctypes.Structure):
+                """Windows GlobalMemoryStatusEx 所需的内存状态结构。"""
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+
+            status = MEMORYSTATUSEX()
+            status.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+            get_memory_status = ctypes.windll.kernel32.GlobalMemoryStatusEx
+            get_memory_status.argtypes = [ctypes.POINTER(MEMORYSTATUSEX)]
+            get_memory_status.restype = ctypes.c_int
+            if get_memory_status(ctypes.byref(status)):
+                return int(status.ullAvailPhys)
+        except (AttributeError, OSError, ValueError):
+            return None
+        return None
+
+    # Linux/macOS 使用 sysconf 获取空闲物理页数及页大小。
+    try:
+        available_pages = int(os.sysconf("SC_AVPHYS_PAGES"))
+        page_size = int(os.sysconf("SC_PAGE_SIZE"))
+        if available_pages > 0 and page_size > 0:
+            return available_pages * page_size
+    except (AttributeError, OSError, ValueError):
+        pass
+    return None
+
+
+def select_worker_count(cpu_count=None, available_memory_bytes=None, jobs_cap=None):
+    """按资源预算计算并发数。
+
+    参数：cpu_count 为可用逻辑 CPU 数，available_memory_bytes 为可用内存字节数，
+    jobs_cap 为用户设置的并发上限。
+    返回：不超过自动资源预算和 jobs_cap 的正整数任务数。
+    """
+    if cpu_count is None:
+        cpu_count = os.cpu_count() or 1
+    cpu_count = max(1, int(cpu_count))
+
+    if available_memory_bytes is None:
+        available_memory_bytes = detect_available_memory_bytes()
+
+    # CPU 保留约一半给系统和交互任务；内存未知时退回单任务，优先保证稳定。
+    cpu_jobs = max(1, cpu_count // 2)
+    if available_memory_bytes is None:
+        memory_jobs = 1
+    else:
+        usable_memory = max(0, int(available_memory_bytes) - MEMORY_RESERVE_BYTES)
+        memory_jobs = max(1, usable_memory // MEMORY_PER_JOB_BYTES)
+
+    workers = max(1, min(MAX_AUTO_JOBS, cpu_jobs, memory_jobs))
+    if jobs_cap is not None:
+        workers = min(workers, max(1, int(jobs_cap)))
+    return workers
+
+
+def parse_arguments(argv=None):
+    """解析可选 GPU 架构和并发上限。
+
+    参数：argv 为待解析参数列表；省略时使用命令行参数。
+    返回：包含 arch 与 jobs 的 argparse.Namespace。
+    """
+    parser = argparse.ArgumentParser(description="并行编译仓库中的独立 CUDA 示例")
+    parser.add_argument("arch", nargs="?", help="nvcc 目标架构，例如 sm_89")
+    parser.add_argument(
+        "-j", "--jobs", type=int, default=None,
+        help="并发上限；实际任务数仍受自动 CPU/内存预算约束",
+    )
+    args = parser.parse_args(argv)
+    if args.jobs is not None and args.jobs < 1:
+        parser.error("--jobs 必须是大于等于 1 的整数")
+    return args
+
+
 def build_nvcc_command(arch, src, out, extra_inc=None, extra_flags=None):
-    """构造统一的 nvcc 编译命令，集中处理公共头文件与 Windows 编码选项。"""
+    """构造统一的 nvcc 命令，并在 Windows 上显式设置各编译前端的 UTF-8 编码。"""
     cmd = ["nvcc", "-arch=" + arch, "-I", COMMON_INC]
     if extra_inc:
         cmd += ["-I", extra_inc]
     cmd += [src, "-o", out]
-    # Windows/MSVC：用 /utf-8 消除中文源码的 C4819 警告
+    # Windows 上分别设置 MSVC、cudafe 和 cicc 的输入字符集，避免 UTF-8 中文被误解析。
     if os.name == "nt":
-        cmd += ["-Xcompiler", "/utf-8"]
+        cmd += [
+            "-Xcompiler", "/utf-8",
+            "-Xcudafe=--unicode_source_kind=UTF-8",
+            "-Xcicc=--unicode_source_kind=UTF-8",
+        ]
     if extra_flags:
         cmd += extra_flags
     return cmd
@@ -177,16 +284,19 @@ def compile_target(name, cmd, out, env):
         errors="replace",
     )
     if r.returncode == 0 and os.path.exists(out):
-        print("  [OK]   %s" % name)
+        with OUTPUT_LOCK:
+            print("  [OK]   %s" % name)
         return True
 
-    print("  [FAIL] %s" % name)
-    for line in extract_failure_lines(r.stderr, r.stdout, r.returncode):
-        print("         " + line)
+    with OUTPUT_LOCK:
+        print("  [FAIL] %s" % name)
+        for line in extract_failure_lines(r.stderr, r.stdout, r.returncode):
+            print("         " + line)
     return False
 
 
-def main():
+def main(argv=None):
+    args = parse_arguments(argv)
     env = os.environ.copy()
 
     # Windows 下把 MSVC 加入 PATH，供 nvcc 调用主机编译器
@@ -205,8 +315,8 @@ def main():
         print("[错误]", exc)
         sys.exit(1)
 
-    if len(sys.argv) > 1:
-        arch = sys.argv[1]
+    if args.arch:
+        arch = args.arch
         arch_source = "手动指定"
     else:
         arch = select_default_arch(cuda_version)
@@ -224,6 +334,7 @@ def main():
 
     days = sorted(glob.glob(os.path.join(ROOT, "day*")))
     ok, fail, skip = [], [], []
+    targets = []
     exe_ext = ".exe" if os.name == "nt" else ""
 
     for day in days:
@@ -246,10 +357,7 @@ def main():
         extra_flags += SPECIAL_OPTIONS.get(name, [])
 
         cmd = build_nvcc_command(arch, src, out, extra_flags=extra_flags)
-        if compile_target(name, cmd, out, env):
-            ok.append(name)
-        else:
-            fail.append(name)
+        targets.append((name, cmd, out))
 
     # 编译额外源文件（如 common/cuda_kernels/demo.cu）
     for extra in EXTRA_SOURCES:
@@ -257,10 +365,40 @@ def main():
             continue
         out = os.path.join(OUT_DIR, extra["name"] + exe_ext)
         cmd = build_nvcc_command(arch, extra["src"], out, extra_inc=extra["inc"])
-        if compile_target(extra["name"], cmd, out, env):
-            ok.append(extra["name"])
-        else:
-            fail.append(extra["name"])
+        targets.append((extra["name"], cmd, out))
+
+    cpu_count = os.cpu_count() or 1
+    available_memory = detect_available_memory_bytes()
+    workers = select_worker_count(
+        cpu_count=cpu_count,
+        available_memory_bytes=available_memory,
+        jobs_cap=args.jobs,
+    )
+    memory_text = (
+        "%.1f GiB" % (available_memory / (1024 ** 3))
+        if available_memory is not None else "未知"
+    )
+    print("[并行] 最大并发: %d (逻辑 CPU: %d, 可用内存: %s)" % (workers, cpu_count, memory_text))
+
+    # nvcc 调用彼此独立；线程池只负责并发等待子进程，不共享 CUDA 编译状态。
+    with ThreadPoolExecutor(max_workers=min(workers, max(1, len(targets)))) as executor:
+        futures = {
+            executor.submit(compile_target, name, cmd, out, env): name
+            for name, cmd, out in targets
+        }
+        for future in as_completed(futures):
+            name = futures[future]
+            try:
+                succeeded = future.result()
+            except Exception as exc:
+                with OUTPUT_LOCK:
+                    print("  [FAIL] %s" % name)
+                    print("         编译任务异常: %s" % exc)
+                succeeded = False
+            (ok if succeeded else fail).append(name)
+
+    ok.sort()
+    fail.sort()
 
     print("=" * 60)
     print("编译成功: %d / %d (跳过: %d)" % (len(ok), len(ok) + len(fail), len(skip)))
