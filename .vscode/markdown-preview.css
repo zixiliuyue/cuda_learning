@@ -1,0 +1,37 @@
+/* 取消代码块注释的斜体（避免中文注释触发系统伪斜体导致发虚锯齿） */
+.hljs-comment,
+.hljs-quote {
+	font-style: normal !important;
+}
+
+/* 行内代码与中文混排优化：微调字号、圆角、内边距与左右呼吸间距 */
+:not(pre) > code {
+	font-size: 0.92em;
+	padding: 0.12em 0.38em;
+	margin: 0 0.15em;
+	border-radius: 4px;
+	vertical-align: baseline;
+}
+
+/* 代码块内字体尺寸与行高微调 */
+pre code {
+	font-size: 0.93em;
+	line-height: 1.6;
+}
+
+/* 引用块上下留白更舒展 */
+blockquote {
+	margin: 12px 0;
+	padding: 8px 16px;
+}
+
+/* 表格单元格留白稍加宽，避免高密度技术表格显得拥挤 */
+th,
+td {
+	padding: 7px 12px;
+}
+
+/* 列表项之间增加轻微间距 */
+li + li {
+	margin-top: 4px;
+}
