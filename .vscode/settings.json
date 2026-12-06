@@ -1,0 +1,10 @@
+{
+    "markdown.styles": [
+        ".vscode/markdown-preview.css"
+    ],
+    "code-runner.runInTerminal": true,
+    "code-runner.saveFileBeforeRun": true,
+    "code-runner.executorMapByFileExtension": {
+        ".cu": "python \"$workspaceRoot/scripts/run_cu.py\" $fullFileName"
+    }
+}

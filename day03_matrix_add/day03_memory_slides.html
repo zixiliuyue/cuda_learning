@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 3: CUDA 矩阵加法与内存映射关系 — 交互式演示 PPT</title>
+<style>
+  :root {
+    --bg: #0b101b;
+    --bg-card: #131b2e;
+    --bg-card-2: #19243d;
+    --border: #263554;
+    --text: #e6edf7;
+    --muted: #93a4c3;
+    --green: #76b900;       /* NVIDIA Green */
+    --green-soft: rgba(118, 185, 0, 0.16);
+    --cyan: #38bdf8;
+    --cyan-soft: rgba(56, 189, 248, 0.16);
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.18);
+    --rose: #fb7185;
+    --rose-soft: rgba(251, 113, 133, 0.18);
+    --purple: #a78bfa;
+    --purple-soft: rgba(167, 139, 250, 0.18);
+    --sans: "Noto Sans SC", "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    --mono: "Cascadia Mono", "Consolas", monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(circle at 18% 15%, #16223b 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: var(--sans);
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* 顶部进度条与控制栏 */
+  .topbar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 48px;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(11, 16, 27, 0.85);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    z-index: 50;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .brand-badge {
+    background: var(--green);
+    color: #091103;
+    font-weight: 800;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    letter-spacing: 0.5px;
+  }
+  .nav-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .btn {
+    background: var(--bg-card-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 13px;
+    font-family: var(--sans);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .btn:hover { border-color: var(--cyan); color: #fff; }
+  .btn-primary {
+    background: var(--green);
+    color: #081002;
+    border-color: var(--green);
+    font-weight: 700;
+  }
+  .btn-primary:hover { filter: brightness(1.08); color: #081002; border-color: var(--green); }
+  .btn-cyan {
+    background: var(--cyan-soft);
+    color: var(--cyan);
+    border-color: rgba(56, 189, 248, 0.45);
+    font-weight: 600;
+  }
+  .btn-cyan:hover { background: rgba(56, 189, 248, 0.25); }
+
+  .progress-line {
+    position: fixed;
+    top: 48px; left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--green), var(--cyan));
+    transition: width 0.3s ease;
+    z-index: 51;
+  }
+
+  /* 幻灯片舞台 */
+  .stage {
+    position: fixed;
+    top: 51px; bottom: 44px; left: 0; right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px 28px;
+  }
+
+  .slide {
+    display: none;
+    width: 100%;
+    max-width: 1280px;
+    height: 100%;
+    max-height: 740px;
+    background: rgba(19, 27, 46, 0.72);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 36px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48);
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    animation: slideFade 0.25s ease-out;
+  }
+  .slide.active { display: flex; }
+
+  @keyframes slideFade {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .slide-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+    flex-shrink: 0;
+  }
+  .slide-title {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+  }
+  .slide-title span.accent { color: var(--green); }
+  .slide-title span.cyan { color: var(--cyan); }
+  .slide-tag {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--cyan);
+    background: var(--cyan-soft);
+    padding: 3px 10px;
+    border-radius: 99px;
+  }
+
+  .slide-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 16px;
+    min-height: 0;
+  }
+
+  /* 通用卡片与排版 */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    align-items: stretch;
+  }
+  .grid-2-asym {
+    display: grid;
+    grid-template-columns: 1.05fr 1.2fr;
+    gap: 20px;
+    align-items: stretch;
+  }
+  .card {
+    background: var(--bg-card-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card h3 {
+    font-size: 16px;
+    font-weight: 700;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dot {
+    width: 9px; height: 9px; border-radius: 50%; display: inline-block;
+  }
+  .dot-green { background: var(--green); }
+  .dot-cyan { background: var(--cyan); }
+  .dot-amber { background: var(--amber); }
+  .dot-rose { background: var(--rose); }
+  .dot-purple { background: var(--purple); }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.9em;
+    background: rgba(11, 16, 27, 0.75);
+    color: var(--cyan);
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid rgba(56, 189, 248, 0.2);
+  }
+  .formula-box {
+    font-family: var(--mono);
+    font-size: 15px;
+    background: #0b111e;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--green);
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: #dbeafe;
+  }
+  .tip-bar {
+    background: var(--green-soft);
+    border: 1px solid rgba(118, 185, 0, 0.35);
+    color: #d9f99d;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 14px;
+    line-height: 1.55;
+    flex-shrink: 0;
+  }
+
+  /* Slide 1 封面 */
+  .cover {
+    text-align: center;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+  }
+  .cover-kicker {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--green);
+    background: var(--green-soft);
+    border: 1px solid rgba(118, 185, 0, 0.4);
+    padding: 5px 14px;
+    border-radius: 99px;
+  }
+  .cover h1 {
+    font-size: 40px;
+    line-height: 1.25;
+    font-weight: 800;
+    background: linear-gradient(135deg, #ffffff 30%, #76b900 70%, #38bdf8 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .cover-sub {
+    font-size: 18px;
+    color: var(--muted);
+    max-width: 780px;
+    line-height: 1.6;
+  }
+  .cover-pills {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 6px;
+  }
+  .pill {
+    background: var(--bg-card-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 16px;
+    font-size: 14px;
+    color: var(--text);
+  }
+  .pill strong { color: var(--cyan); font-family: var(--mono); }
+
+  /* Slide 2: 2D -> 1D 展平映射 */
+  .matrix-2d {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    max-width: 340px;
+    margin: 4px auto;
+  }
+  .mcell {
+    height: 54px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #0e1628;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.18s, border-color 0.18s, background 0.18s, box-shadow 0.18s;
+    font-family: var(--mono);
+  }
+  .mcell .rc { font-size: 12px; color: var(--muted); }
+  .mcell .val { font-size: 14px; font-weight: 700; color: var(--text); }
+  .mcell.row-highlight {
+    border-color: rgba(56, 189, 248, 0.55);
+    background: rgba(56, 189, 248, 0.1);
+  }
+  .mcell.active {
+    border-color: var(--green);
+    background: rgba(118, 185, 0, 0.25);
+    transform: scale(1.06);
+    box-shadow: 0 0 18px rgba(118, 185, 0, 0.45);
+  }
+  .mcell.active .rc { color: #d9f99d; }
+
+  .linear-1d {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .lcell {
+    height: 58px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: #0e1628;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .lcell .idx { font-size: 11px; color: var(--muted); }
+  .lcell .rc-mini { font-size: 12px; font-weight: 700; color: var(--text); }
+  .lcell .addr { font-size: 10px; color: #64748b; }
+  .lcell.row-band-0 { border-top: 3px solid #38bdf8; }
+  .lcell.row-band-1 { border-top: 3px solid #a78bfa; }
+  .lcell.row-band-2 { border-top: 3px solid #f59e0b; }
+  .lcell.row-band-3 { border-top: 3px solid #fb7185; }
+  .lcell.active {
+    border-color: var(--green);
+    background: rgba(118, 185, 0, 0.28);
+    transform: translateY(-3px) scale(1.05);
+    box-shadow: 0 8px 18px rgba(118, 185, 0, 0.35);
+  }
+
+  /* Slide 3: 2D Grid / Block 映射与边界 */
+  .thread-grid-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .grid-blocks {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 10px;
+    padding: 12px;
+    background: #0b111e;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+  }
+  .block-box {
+    border: 2px solid var(--cyan);
+    border-radius: 8px;
+    padding: 6px;
+    background: rgba(56, 189, 248, 0.05);
+  }
+  .block-box-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--cyan);
+    margin-bottom: 5px;
+    text-align: center;
+  }
+  .block-threads {
+    display: grid;
+    grid-template-columns: repeat(4, 34px);
+    gap: 4px;
+  }
+  .tcell {
+    width: 34px; height: 34px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: #131c31;
+    font-family: var(--mono);
+    font-size: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    color: var(--text);
+  }
+  .tcell.oob {
+    background: rgba(251, 113, 133, 0.14);
+    border-color: rgba(251, 113, 133, 0.45);
+    color: #fda4af;
+  }
+  .tcell.active {
+    background: var(--green);
+    color: #071001;
+    font-weight: 800;
+    border-color: #fff;
+    transform: scale(1.12);
+    box-shadow: 0 0 12px rgba(118, 185, 0, 0.6);
+  }
+  .tcell.active.oob {
+    background: var(--rose);
+    color: #fff;
+    box-shadow: 0 0 12px rgba(251, 113, 133, 0.7);
+  }
+
+  /* Slide 4: 合并访存 vs 跨步访存 */
+  .coal-demo {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .warp-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .warp-threads {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+    flex: 1;
+  }
+  .wthread {
+    padding: 6px 4px;
+    border-radius: 6px;
+    background: #0e1628;
+    border: 1px solid var(--border);
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    transition: all 0.2s;
+  }
+  .wthread.firing {
+    border-color: var(--cyan);
+    background: var(--cyan-soft);
+    color: #fff;
+  }
+  .wthread.firing-bad {
+    border-color: var(--rose);
+    background: var(--rose-soft);
+    color: #fff;
+  }
+  .mem-strip {
+    display: grid;
+    grid-template-columns: repeat(16, 1fr);
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .mblock {
+    height: 30px;
+    border-radius: 4px;
+    background: #0c1322;
+    border: 1px solid #22304c;
+    font-family: var(--mono);
+    font-size: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    transition: all 0.22s;
+  }
+  .mblock.hit-good {
+    background: var(--green);
+    color: #091202;
+    font-weight: 800;
+    border-color: #d9f99d;
+    transform: translateY(-2px);
+  }
+  .mblock.hit-bad {
+    background: var(--rose);
+    color: #fff;
+    font-weight: 800;
+    border-color: #fecdd3;
+    transform: translateY(-2px);
+  }
+  .txn-badge {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    min-width: 140px;
+    text-align: center;
+  }
+  .txn-good { background: var(--green-soft); color: #bef264; border: 1px solid rgba(118,185,0,0.4); }
+  .txn-bad { background: var(--rose-soft); color: #fda4af; border: 1px solid rgba(251,113,133,0.4); }
+
+  /* Slide 6: Explicit vs Unified Memory 动画 */
+  .mem-lane {
+    background: #0c1322;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .lane-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .lane-diagram {
+    display: grid;
+    grid-template-columns: 1fr 1.3fr 1fr;
+    align-items: center;
+    gap: 14px;
+  }
+  .mem-node {
+    background: var(--bg-card-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
+    text-align: center;
+  }
+  .mem-node .title { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .pages {
+    display: flex;
+    justify-content: center;
+    gap: 5px;
+  }
+  .page {
+    width: 26px; height: 26px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: #0e1628;
+    font-family: var(--mono);
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    transition: all 0.25s;
+  }
+  .page.filled-cpu { background: var(--cyan-soft); border-color: var(--cyan); color: #e0f2fe; }
+  .page.filled-gpu { background: var(--green-soft); border-color: var(--green); color: #ecfccb; }
+  .page.fault { background: var(--amber-soft); border-color: var(--amber); color: #fef3c7; transform: scale(1.12); }
+
+  .bus-track {
+    position: relative;
+    height: 36px;
+    background: #090e1a;
+    border: 1px dashed #324469;
+    border-radius: 99px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .bus-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    z-index: 2;
+  }
+  .packet {
+    position: absolute;
+    width: 26px; height: 22px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    z-index: 3;
+  }
+  .packet.go-right {
+    background: var(--cyan);
+    color: #05131c;
+    animation: moveRight 1.1s ease-in-out forwards;
+  }
+  .packet.go-left {
+    background: var(--green);
+    color: #071202;
+    animation: moveLeft 1.1s ease-in-out forwards;
+  }
+  .packet.go-fault {
+    background: var(--amber);
+    color: #1c1002;
+    animation: moveRight 0.95s ease-in-out forwards;
+  }
+  @keyframes moveRight {
+    0% { left: 8px; opacity: 1; }
+    85% { left: calc(100% - 34px); opacity: 1; }
+    100% { left: calc(100% - 34px); opacity: 0; }
+  }
+  @keyframes moveLeft {
+    0% { left: calc(100% - 34px); opacity: 1; }
+    85% { left: 8px; opacity: 1; }
+    100% { left: 8px; opacity: 0; }
+  }
+
+  /* 底部指示器 */
+  .bottombar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 44px;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(11, 16, 27, 0.88);
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+    z-index: 50;
+  }
+  .dots {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .sdot {
+    width: 10px; height: 10px;
+    border-radius: 99px;
+    background: #2b3b5c;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .sdot.active {
+    width: 26px;
+    background: var(--green);
+  }
+</style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">CUDA DAY 03</span>
+      <span>矩阵加法：二维线程与一维内存映射关系</span>
+    </div>
+    <div class="nav-controls">
+      <button class="btn" id="prevBtn">← 上一页</button>
+      <span id="pageCounter" style="font-family: var(--mono); min-width: 54px; text-align: center;">1 / 7</span>
+      <button class="btn" id="nextBtn">下一页 →</button>
+      <button class="btn" id="fsBtn" title="全屏切换 (F)">⛶ 全屏</button>
+    </div>
+  </header>
+  <div class="progress-line" id="progressLine" style="width: 14.28%;"></div>
+
+  <main class="stage">
+
+    <!-- SLIDE 1: 封面 -->
+    <section class="slide active" data-title="封面">
+      <div class="slide-body cover">
+        <div class="cover-kicker">day03_matrix_add/src/main.cu</div>
+        <h1>二维线程视角 × 一维物理内存<br/>CUDA 内存模型与矩阵加法深度图解</h1>
+        <p class="cover-sub">
+          核心洞察：<strong style="color: #fff;">物理内存永远是一维连续数组</strong>；<br/>
+          Day 3 的本质就是两个一维数组同索引相加 <code>d_c[idx] = d_a[idx] + d_b[idx]</code>，
+          借二维线程组织帮你练熟坐标映射与合并访存。
+        </p>
+        <div class="cover-pills">
+          <div class="pill">行优先展平 <strong>idx = row * width + col</strong></div>
+          <div class="pill">二维线程映射 <strong>x → col, y → row</strong></div>
+          <div class="pill">显式传输 vs <strong>cudaMallocManaged</strong></div>
+        </div>
+        <div style="margin-top: 10px;">
+          <button class="btn btn-primary" onclick="goToSlide(1)">开始图解与动画演示 →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: 逻辑二维 vs 物理一维 -->
+    <section class="slide" data-title="二维逻辑与一维物理内存">
+      <div class="slide-header">
+        <div class="slide-title">1. 本质真相：<span class="accent">二维矩阵</span> 在显存里只是一维连续数组</div>
+        <span class="slide-tag">Row-Major 行优先布局</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2-asym">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h3><span class="dot dot-cyan"></span>逻辑视角：4×4 二维矩阵</h3>
+              <button class="btn btn-primary" id="btnPlayFlatten">▶ 播放展平动画</button>
+            </div>
+            <p style="font-size:13px; color:var(--muted);">点击或悬停任意元素，观察它在一维显存中的实际位置：</p>
+            <div class="matrix-2d" id="matrix2dGrid"></div>
+            <div class="formula-box" id="flattenFormula">
+              idx = row * width + col = 0 * 4 + 0 = 0
+            </div>
+          </div>
+
+          <div class="card">
+            <h3><span class="dot dot-green"></span>物理视角：<code>cudaMalloc</code> 分配的一维线性显存</h3>
+            <p style="font-size:13px; color:var(--muted);">
+              在硬件上，矩阵 A 和矩阵 B 各自只是一段连续字节（4 行首尾相接排成一排）：
+            </p>
+            <div style="font-size:12px; font-family:var(--mono); color:var(--muted); display:flex; gap:14px;">
+              <span><span style="color:#38bdf8;">■</span> 第 0 行 (0~3)</span>
+              <span><span style="color:#a78bfa;">■</span> 第 1 行 (4~7)</span>
+              <span><span style="color:#f59e0b;">■</span> 第 2 行 (8~11)</span>
+              <span><span style="color:#fb7185;">■</span> 第 3 行 (12~15)</span>
+            </div>
+            <div class="linear-1d" id="linear1dGrid"></div>
+            <div style="background:#0b111e; border:1px solid var(--border); border-radius:8px; padding:12px; font-size:13px; line-height:1.65;">
+              <div><strong>计算本质（同索引相加）：</strong></div>
+              <div style="font-family:var(--mono); color:#bbf7d0; margin-top:4px;">
+                d_c[idx] = d_a[idx] + d_b[idx]; &nbsp;// 例如 idx=5 时就是 d_c[5] = d_a[5] + d_b[5]
+              </div>
+              <div style="color:var(--muted); margin-top:4px;">
+                内存里根本没有“二维地址”，只有从 <code>0</code> 到 <code>1048575</code> 的一维偏移量。
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="tip-bar">
+          💡 <strong>为什么行优先（Row-Major）是 C/C++/CUDA 默认规则？</strong>
+          同一行的相邻元素 <code>(row, col)</code> 和 <code>(row, col+1)</code> 在一维数组里正好紧挨着（<code>idx</code> 和 <code>idx+1</code>）。
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: 二维 Grid/Block 线程映射与边界检查 -->
+    <section class="slide" data-title="二维线程映射">
+      <div class="slide-header">
+        <div class="slide-title">2. 二维线程网如何贴到矩阵上？（含 <span class="cyan">边界拦截</span>）</div>
+        <span class="slide-tag">col → x | row → y</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2-asym">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h3><span class="dot dot-cyan"></span>2×2 Grid（每 Block 4×4 线程）</h3>
+              <div style="display:flex; gap:8px;">
+                <button class="btn btn-cyan" id="btnToggleMatrixSize">矩阵: 6×6 (含越界)</button>
+                <button class="btn btn-primary" id="btnPlayThreadScan">▶ 扫描动画</button>
+              </div>
+            </div>
+            <div class="thread-grid-wrap">
+              <div class="grid-blocks" id="threadGridBlocks"></div>
+            </div>
+            <p style="font-size:12px; color:var(--muted); text-align:center;">
+              点击任意小方块（线程）查看映射；红色格子代表线程超出矩阵宽高，将被 <code>if</code> 拦截。
+            </p>
+          </div>
+
+          <div class="card">
+            <h3><span class="dot dot-green"></span>线程坐标实时解码器</h3>
+            <div class="formula-box" id="threadDecodeBox" style="line-height:1.7; font-size:14px;">
+              blockIdx  = (0, 0) | threadIdx = (0, 0)<br/>
+              col = 0 * 4 + 0 = 0 &nbsp;|&nbsp; row = 0 * 4 + 0 = 0<br/>
+              边界检查: (col &lt; 6 && row &lt; 6) → ✅ 合法，计算 idx = 0
+            </div>
+            <div style="font-size:13px; color:var(--muted); line-height:1.6;">
+              <div><strong>对应 <code>main.cu</code> 中的真实参数：</strong></div>
+              <ul style="padding-left:18px; margin-top:6px; display:flex; flex-direction:column; gap:6px;">
+                <li><code>dim3 block_dim(16, 16)</code> → 每个 Block 有 256 个线程</li>
+                <li><code>grid_dim.x = (width + 15) / 16</code> → 向上取整覆盖所有列</li>
+                <li><code>grid_dim.y = (height + 15) / 16</code> → 向上取整覆盖所有行</li>
+                <li>当矩阵尺寸不是 16 的倍数时（如演示的 6×6 放到 8×8 网格），边缘多出来的线程会被 <code>if (col &lt; width && row &lt; height)</code> 拦住，防止显存越界。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: 合并访存对比动画 -->
+    <section class="slide" data-title="合并访存动画对比">
+      <div class="slide-header">
+        <div class="slide-title">3. 为什么 <span class="accent">threadIdx.x</span> 必须对应 <span class="cyan">col</span>？（合并访存动画）</div>
+        <span class="slide-tag">Coalesced vs Strided</span>
+      </div>
+      <div class="slide-body">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:14px; color:var(--muted);">假设矩阵宽 <code>width = 4</code>，观察同一个 Warp 内 <code>threadIdx.x = 0..3</code> 的线程如何去读一维显存：</span>
+          <button class="btn btn-primary" id="btnPlayCoalesced">▶ 对比播放访存动画</button>
+        </div>
+
+        <div class="coal-demo">
+          <!-- 正确情况 -->
+          <div class="card" style="padding:14px 18px; border-color: rgba(118,185,0,0.45);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h3><span class="dot dot-green"></span>✅ 正确：<code>col = ...x</code>, <code>row = ...y</code>（沿行横向连续读）</h3>
+              <span class="txn-badge txn-good" id="goodTxnBadge">合并访存：1 次事务</span>
+            </div>
+            <div class="warp-row">
+              <div class="warp-threads" id="goodWarp" style="grid-template-columns: repeat(4, 1fr); max-width:420px;"></div>
+              <div style="font-size:12px; color:var(--muted);">读取一维显存地址：<code>idx = 0, 1, 2, 3</code>（紧挨在一起！）</div>
+            </div>
+            <div class="mem-strip" id="goodMemStrip"></div>
+          </div>
+
+          <!-- 错误情况 -->
+          <div class="card" style="padding:14px 18px; border-color: rgba(251,113,133,0.45);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h3><span class="dot dot-rose"></span>❌ 写反：<code>row = ...x</code>, <code>col = ...y</code>（跨行跳跃读）</h3>
+              <span class="txn-badge txn-bad" id="badTxnBadge">跨步访存：4 次分散事务</span>
+            </div>
+            <div class="warp-row">
+              <div class="warp-threads" id="badWarp" style="grid-template-columns: repeat(4, 1fr); max-width:420px;"></div>
+              <div style="font-size:12px; color:var(--muted);">读取一维显存地址：<code>idx = 0, 4, 8, 12</code>（每次跳过一整行！）</div>
+            </div>
+            <div class="mem-strip" id="badMemStrip"></div>
+          </div>
+        </div>
+
+        <div class="tip-bar">
+          ⚡ <strong>硬件原理：</strong>GPU 显存控制器按连续内存段（Cache Line / Sector）批量取数。<code>x</code> 对应列时，同 Warp 线程的 <code>idx</code> 相邻，一次就能把数据整包拉回来；写反后地址隔得太远，只能拆成多次读取，吞吐量暴跌。
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: 为什么不用一维线程 -->
+    <section class="slide" data-title="一维 vs 二维线程对比">
+      <div class="slide-header">
+        <div class="slide-title">4. 既然计算等价，Day 3 为什么要用二维线程？</div>
+        <span class="slide-tag">Day 2 → Day 3 → Day 4+</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>如果改用 Day 2 的一维线程</h3>
+            <div class="formula-box" style="font-size:13px; line-height:1.6;">
+              int idx = blockIdx.x * blockDim.x + threadIdx.x;<br/>
+              if (idx &lt; width * height) {<br/>
+              &nbsp;&nbsp;d_c[idx] = d_a[idx] + d_b[idx];<br/>
+              }
+            </div>
+            <ul style="padding-left:18px; font-size:14px; color:var(--muted); line-height:1.7;">
+              <li><strong style="color:#fff;">结果完全相同</strong>，甚至少做一次 <code>row * width + col</code> 乘法；</li>
+              <li>只要是“两个同形状张量逐元素运算”（向量加、ReLU、Elementwise），工程上用一维 Grid-Stride Loop 往往更简洁。</li>
+            </ul>
+          </div>
+
+          <div class="card" style="border-color: rgba(118,185,0,0.45);">
+            <h3><span class="dot dot-green"></span>Day 3 用二维线程的真正意义</h3>
+            <ul style="padding-left:18px; font-size:14px; color:var(--text); line-height:1.75;">
+              <li><strong>练习 <code>x→col / y→row</code> 映射</strong>：提前把二维坐标和合并访存规则练成肌肉记忆；</li>
+              <li><strong>Day 4 矩阵转置刚需</strong>：读取 <code>in[row*W + col]</code> 写入 <code>out[col*H + row]</code>，一维索引已经很难直接表达；</li>
+              <li><strong>Day 6 Tiled 矩阵乘法</strong>：必须用二维 Block（如 16×16）对齐共享内存二维分块 <code>tile[ty][tx]</code>；</li>
+              <li><strong>Day 15 图像卷积滤波</strong>：像素需要访问上下左右二维邻域 <code>(row±1, col±1)</code>，二维线程是最直观的建模方式。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="tip-bar">
+          📌 <strong>结论：</strong>Day 3 用“简单的逐元素加法”充当脚手架，专门训练 <strong>二维网格索引 + 行优先转换 + 显式/统一内存对比</strong>。
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: 显式内存 vs 统一内存动画 -->
+    <section class="slide" data-title="显式内存 vs 统一内存">
+      <div class="slide-header">
+        <div class="slide-title">5. 显式内存 (<span class="cyan">cudaMemcpy</span>) vs 统一内存 (<span class="accent">cudaMallocManaged</span>)</div>
+        <span class="slide-tag">Part 1 vs Part 2</span>
+      </div>
+      <div class="slide-body">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:14px; color:var(--muted);">Day 3 实测里：显式 Kernel 仅 <code>~0.3ms</code>（传输另算），而统一内存“Kernel+自动迁移”约 <code>~10.7ms</code>。</span>
+          <button class="btn btn-primary" id="btnPlayMemFlow">▶ 播放数据迁移对比动画</button>
+        </div>
+
+        <!-- 显式内存 -->
+        <div class="mem-lane">
+          <div class="lane-header">
+            <strong style="color:var(--cyan);">Part 1：显式内存管理（<code>malloc</code> + <code>cudaMalloc</code> + <code>cudaMemcpy</code>）</strong>
+            <span id="explicitStatus" style="font-family:var(--mono); font-size:12px; color:var(--muted);">待运行</span>
+          </div>
+          <div class="lane-diagram">
+            <div class="mem-node">
+              <div class="title">主机 RAM (h_a, h_b, h_c)</div>
+              <div class="pages" id="expCpuPages"></div>
+            </div>
+            <div class="bus-track" id="expBus">
+              <span class="bus-label">PCIe 总线（显式 cudaMemcpy 批量搬运）</span>
+            </div>
+            <div class="mem-node">
+              <div class="title">GPU 显存 (d_a, d_b, d_c)</div>
+              <div class="pages" id="expGpuPages"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 统一内存 -->
+        <div class="mem-lane">
+          <div class="lane-header">
+            <strong style="color:var(--green);">Part 2：统一内存（<code>cudaMallocManaged</code> — 单指针 <code>u_a, u_b, u_c</code>）</strong>
+            <span id="unifiedStatus" style="font-family:var(--mono); font-size:12px; color:var(--muted);">待运行</span>
+          </div>
+          <div class="lane-diagram">
+            <div class="mem-node">
+              <div class="title">CPU 页视角（初始化后驻留 Host）</div>
+              <div class="pages" id="uniCpuPages"></div>
+            </div>
+            <div class="bus-track" id="uniBus">
+              <span class="bus-label">缺页中断 (Page Fault) 按页按需自动迁移</span>
+            </div>
+            <div class="mem-node">
+              <div class="title">GPU 页视角（首次访问触发缺页迁移）</div>
+              <div class="pages" id="uniGpuPages"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: 总结 -->
+    <section class="slide" data-title="总结与速查">
+      <div class="slide-header">
+        <div class="slide-title">6. Day 3 核心记忆清单</div>
+        <span class="slide-tag">Cheat Sheet</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3><span class="dot dot-green"></span>3 条核心直觉</h3>
+            <ol style="padding-left:20px; font-size:15px; line-height:1.9; color:var(--text);">
+              <li><strong>内存永远是一维的</strong>：矩阵 <code>(row, col)</code> 只是通过 <code>row * width + col</code> 映射到线性地址。</li>
+              <li><strong><code>x</code> 管列、<code>y</code> 管行</strong>：保证同 Warp 相邻线程访问连续地址，吃满合并访存带宽。</li>
+              <li><strong>统一内存不等于零拷贝</strong>：代码少写 <code>cudaMemcpy</code>，但物理页仍要过 PCIe（首次缺页停顿更明显）。</li>
+            </ol>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span><code>day03_matrix_add/src/main.cu</code> 关键行</h3>
+            <div class="formula-box" style="font-size:13px; line-height:1.7;">
+              // L81-L94: 核心映射<br/>
+              int col = blockIdx.x * blockDim.x + threadIdx.x;<br/>
+              int row = blockIdx.y * blockDim.y + threadIdx.y;<br/>
+              if (col &lt; width && row &lt; height) {<br/>
+              &nbsp;&nbsp;int idx = row * width + col;<br/>
+              &nbsp;&nbsp;d_c[idx] = d_a[idx] + d_b[idx];<br/>
+              }
+            </div>
+            <p style="font-size:13px; color:var(--muted);">
+              在 VS Code 中打开 <code>main.cu</code>，右键 <strong>Run Code</strong>（或 <code>Ctrl+Alt+N</code>）即可实测本程序。
+            </p>
+          </div>
+        </div>
+        <div style="text-align:center; margin-top:4px;">
+          <button class="btn" onclick="goToSlide(0)">↺ 回到第 1 页</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bottombar">
+    <div>快捷键：<kbd>←</kbd> <kbd>→</kbd> / <kbd>Space</kbd> 翻页 · <kbd>F</kbd> 全屏 · 点击圆点直达任意页</div>
+    <div class="dots" id="slideDots"></div>
+    <div id="slideTitleHint">封面</div>
+  </footer>
+
+<script>
+  // =========================================================================
+  // 幻灯片基础导航
+  // =========================================================================
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const dotsWrap = document.getElementById('slideDots');
+  const pageCounter = document.getElementById('pageCounter');
+  const progressLine = document.getElementById('progressLine');
+  const titleHint = document.getElementById('slideTitleHint');
+  let currentSlide = 0;
+
+  slides.forEach((s, i) => {
+    const dot = document.createElement('div');
+    dot.className = 'sdot' + (i === 0 ? ' active' : '');
+    dot.title = `${i + 1}. ${s.dataset.title}`;
+    dot.addEventListener('click', () => goToSlide(i));
+    dotsWrap.appendChild(dot);
+  });
+
+  function goToSlide(idx) {
+    if (idx < 0 || idx >= slides.length) return;
+    slides[currentSlide].classList.remove('active');
+    dotsWrap.children[currentSlide].classList.remove('active');
+    currentSlide = idx;
+    slides[currentSlide].classList.add('active');
+    dotsWrap.children[currentSlide].classList.add('active');
+    pageCounter.textContent = `${currentSlide + 1} / ${slides.length}`;
+    progressLine.style.width = `${((currentSlide + 1) / slides.length) * 100}%`;
+    titleHint.textContent = slides[currentSlide].dataset.title || '';
+  }
+
+  document.getElementById('prevBtn').addEventListener('click', () => goToSlide(currentSlide - 1));
+  document.getElementById('nextBtn').addEventListener('click', () => goToSlide(currentSlide + 1));
+  document.getElementById('fsBtn').addEventListener('click', toggleFullscreen);
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.();
+    } else {
+      document.exitFullscreen?.();
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+      e.preventDefault();
+      goToSlide(currentSlide + 1);
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      e.preventDefault();
+      goToSlide(currentSlide - 1);
+    } else if (e.key === 'Home') {
+      goToSlide(0);
+    } else if (e.key === 'End') {
+      goToSlide(slides.length - 1);
+    } else if (e.key.toLowerCase() === 'f') {
+      toggleFullscreen();
+    }
+  });
+
+  // =========================================================================
+  // Slide 2: 4x4 矩阵 <-> 16 元素一维内存映射与动画
+  // =========================================================================
+  const matrix2dGrid = document.getElementById('matrix2dGrid');
+  const linear1dGrid = document.getElementById('linear1dGrid');
+  const flattenFormula = document.getElementById('flattenFormula');
+  const mCells = [];
+  const lCells = [];
+
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      const idx = r * 4 + c;
+      const mc = document.createElement('div');
+      mc.className = 'mcell';
+      mc.innerHTML = `<span class="rc">(${r},${c})</span><span class="val">[${idx}]</span>`;
+      mc.addEventListener('mouseenter', () => highlightMapping(r, c));
+      mc.addEventListener('click', () => highlightMapping(r, c));
+      matrix2dGrid.appendChild(mc);
+      mCells.push(mc);
+
+      const lc = document.createElement('div');
+      lc.className = `lcell row-band-${r}`;
+      const hex = (idx * 4).toString(16).toUpperCase().padStart(2, '0');
+      lc.innerHTML = `<span class="idx">idx=${idx}</span><span class="rc-mini">(${r},${c})</span><span class="addr">+0x${hex}</span>`;
+      lc.addEventListener('mouseenter', () => highlightMapping(r, c));
+      lc.addEventListener('click', () => highlightMapping(r, c));
+      linear1dGrid.appendChild(lc);
+      lCells.push(lc);
+    }
+  }
+
+  function highlightMapping(row, col) {
+    const targetIdx = row * 4 + col;
+    mCells.forEach((el, i) => {
+      const r = Math.floor(i / 4);
+      el.classList.toggle('active', i === targetIdx);
+      el.classList.toggle('row-highlight', r === row && i !== targetIdx);
+    });
+    lCells.forEach((el, i) => {
+      el.classList.toggle('active', i === targetIdx);
+    });
+    const byteOffset = targetIdx * 4;
+    flattenFormula.innerHTML =
+      `idx = row * width + col = ${row} * 4 + ${col} = <strong style="color:#76b900;">${targetIdx}</strong> &nbsp;|&nbsp; 显存偏移: +${byteOffset} Bytes`;
+  }
+  highlightMapping(0, 0);
+
+  let flattenTimer = null;
+  document.getElementById('btnPlayFlatten').addEventListener('click', () => {
+    if (flattenTimer) {
+      clearInterval(flattenTimer);
+      flattenTimer = null;
+      document.getElementById('btnPlayFlatten').textContent = '▶ 播放展平动画';
+      return;
+    }
+    let step = 0;
+    document.getElementById('btnPlayFlatten').textContent = '⏸ 停止动画';
+    highlightMapping(0, 0);
+    flattenTimer = setInterval(() => {
+      step++;
+      if (step >= 16) {
+        clearInterval(flattenTimer);
+        flattenTimer = null;
+        document.getElementById('btnPlayFlatten').textContent = '▶ 播放展平动画';
+        return;
+      }
+      highlightMapping(Math.floor(step / 4), step % 4);
+    }, 320);
+  });
+
+  // =========================================================================
+  // Slide 3: 2x2 Grid, 4x4 Block 线程映射与边界检查
+  // =========================================================================
+  const threadGridBlocks = document.getElementById('threadGridBlocks');
+  const threadDecodeBox = document.getElementById('threadDecodeBox');
+  let matrixDim = 6; // 6x6 (展示越界) 或 8x8 (全满)
+  const threadEls = [];
+
+  function buildThreadGrid() {
+    threadGridBlocks.innerHTML = '';
+    threadEls.length = 0;
+    for (let by = 0; by < 2; by++) {
+      for (let bx = 0; bx < 2; bx++) {
+        const bbox = document.createElement('div');
+        bbox.className = 'block-box';
+        bbox.innerHTML = `<div class="block-box-label">Block(${bx},${by})</div>`;
+        const tgrid = document.createElement('div');
+        tgrid.className = 'block-threads';
+        for (let ty = 0; ty < 4; ty++) {
+          for (let tx = 0; tx < 4; tx++) {
+            const col = bx * 4 + tx;
+            const row = by * 4 + ty;
+            const isOob = col >= matrixDim || row >= matrixDim;
+            const tc = document.createElement('div');
+            tc.className = 'tcell' + (isOob ? ' oob' : '');
+            tc.textContent = `${row},${col}`;
+            tc.dataset.bx = bx; tc.dataset.by = by;
+            tc.dataset.tx = tx; tc.dataset.ty = ty;
+            tc.addEventListener('click', () => selectThread(bx, by, tx, ty));
+            tgrid.appendChild(tc);
+            threadEls.push(tc);
+          }
+        }
+        bbox.appendChild(tgrid);
+        threadGridBlocks.appendChild(bbox);
+      }
+    }
+  }
+
+  function selectThread(bx, by, tx, ty) {
+    const col = bx * 4 + tx;
+    const row = by * 4 + ty;
+    const ok = col < matrixDim && row < matrixDim;
+    const idx = row * matrixDim + col;
+    threadEls.forEach((el) => {
+      const match = +el.dataset.bx === bx && +el.dataset.by === by && +el.dataset.tx === tx && +el.dataset.ty === ty;
+      el.classList.toggle('active', match);
+    });
+    threadDecodeBox.innerHTML =
+      `blockIdx  = (${bx}, ${by}) &nbsp;|&nbsp; threadIdx = (${tx}, ${ty})<br/>` +
+      `col = ${bx}*4 + ${tx} = <strong style="color:#38bdf8;">${col}</strong> &nbsp;|&nbsp; ` +
+      `row = ${by}*4 + ${ty} = <strong style="color:#38bdf8;">${row}</strong><br/>` +
+      (ok
+        ? `边界检查: (${col} &lt; ${matrixDim} && ${row} &lt; ${matrixDim}) → <strong style="color:#76b900;">✅ 合法，计算 idx = ${row}*${matrixDim}+${col} = ${idx}</strong>`
+        : `边界检查: (${col} &lt; ${matrixDim} && ${row} &lt; ${matrixDim}) → <strong style="color:#fb7185;">🛑 越界！直接跳过保护显存</strong>`);
+  }
+
+  document.getElementById('btnToggleMatrixSize').addEventListener('click', (e) => {
+    matrixDim = matrixDim === 6 ? 8 : 6;
+    e.target.textContent = matrixDim === 6 ? '矩阵: 6×6 (含越界)' : '矩阵: 8×8 (全覆盖)';
+    buildThreadGrid();
+    selectThread(0, 0, 0, 0);
+  });
+
+  let scanTimer = null;
+  document.getElementById('btnPlayThreadScan').addEventListener('click', () => {
+    if (scanTimer) {
+      clearInterval(scanTimer);
+      scanTimer = null;
+      document.getElementById('btnPlayThreadScan').textContent = '▶ 扫描动画';
+      return;
+    }
+    const order = [];
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 8; col++) {
+        order.push([Math.floor(col / 4), Math.floor(row / 4), col % 4, row % 4]);
+      }
+    }
+    let k = 0;
+    document.getElementById('btnPlayThreadScan').textContent = '⏸ 停止';
+    scanTimer = setInterval(() => {
+      if (k >= order.length) {
+        clearInterval(scanTimer);
+        scanTimer = null;
+        document.getElementById('btnPlayThreadScan').textContent = '▶ 扫描动画';
+        return;
+      }
+      selectThread(...order[k++]);
+    }, 110);
+  });
+
+  buildThreadGrid();
+  selectThread(1, 0, 2, 1);
+
+  // =========================================================================
+  // Slide 4: 合并访存 vs 跨步访存动画
+  // =========================================================================
+  const goodWarp = document.getElementById('goodWarp');
+  const badWarp = document.getElementById('badWarp');
+  const goodMemStrip = document.getElementById('goodMemStrip');
+  const badMemStrip = document.getElementById('badMemStrip');
+  const goodTxnBadge = document.getElementById('goodTxnBadge');
+  const badTxnBadge = document.getElementById('badTxnBadge');
+
+  const goodThreads = [], badThreads = [], goodMems = [], badMems = [];
+
+  for (let i = 0; i < 4; i++) {
+    const gt = document.createElement('div');
+    gt.className = 'wthread';
+    gt.innerHTML = `tx=${i}<br/><span style="color:#76b900;">idx=${i}</span>`;
+    goodWarp.appendChild(gt);
+    goodThreads.push(gt);
+
+    const bt = document.createElement('div');
+    bt.className = 'wthread';
+    bt.innerHTML = `tx=${i}<br/><span style="color:#fb7185;">idx=${i * 4}</span>`;
+    badWarp.appendChild(bt);
+    badThreads.push(bt);
+  }
+
+  for (let i = 0; i < 16; i++) {
+    const gm = document.createElement('div');
+    gm.className = 'mblock';
+    gm.textContent = i;
+    goodMemStrip.appendChild(gm);
+    goodMems.push(gm);
+
+    const bm = document.createElement('div');
+    bm.className = 'mblock';
+    bm.textContent = i;
+    badMemStrip.appendChild(bm);
+    badMems.push(bm);
+  }
+
+  let coalTimers = [];
+  document.getElementById('btnPlayCoalesced').addEventListener('click', () => {
+    coalTimers.forEach(clearTimeout);
+    coalTimers = [];
+    goodThreads.forEach(t => t.classList.remove('firing'));
+    badThreads.forEach(t => t.classList.remove('firing-bad'));
+    goodMems.forEach(m => m.classList.remove('hit-good'));
+    badMems.forEach(m => m.classList.remove('hit-bad'));
+    goodTxnBadge.textContent = '准备发射...';
+    badTxnBadge.textContent = '准备发射...';
+
+    // 正确：1次合并事务同时命中 0,1,2,3
+    coalTimers.push(setTimeout(() => {
+      goodThreads.forEach(t => t.classList.add('firing'));
+      [0, 1, 2, 3].forEach(i => goodMems[i].classList.add('hit-good'));
+      goodTxnBadge.textContent = '✅ 第 1 次事务即全部完成！';
+    }, 250));
+
+    // 错误：拆成 4 次独立事务 0 -> 4 -> 8 -> 12
+    [0, 1, 2, 3].forEach((tIdx, step) => {
+      coalTimers.push(setTimeout(() => {
+        badThreads.forEach(t => t.classList.remove('firing-bad'));
+        badThreads[tIdx].classList.add('firing-bad');
+        badMems[tIdx * 4].classList.add('hit-bad');
+        badTxnBadge.textContent = `⏳ 正在执行第 ${step + 1} / 4 次事务`;
+      }, 250 + step * 520));
+    });
+  });
+
+  // =========================================================================
+  // Slide 6: 显式内存 vs 统一内存数据迁移演示
+  // =========================================================================
+  const expCpuPages = document.getElementById('expCpuPages');
+  const expGpuPages = document.getElementById('expGpuPages');
+  const uniCpuPages = document.getElementById('uniCpuPages');
+  const uniGpuPages = document.getElementById('uniGpuPages');
+  const expBus = document.getElementById('expBus');
+  const uniBus = document.getElementById('uniBus');
+  const explicitStatus = document.getElementById('explicitStatus');
+  const unifiedStatus = document.getElementById('unifiedStatus');
+
+  const expC = [], expG = [], uniC = [], uniG = [];
+  for (let i = 0; i < 4; i++) {
+    const ec = document.createElement('div'); ec.className = 'page filled-cpu'; ec.textContent = `P${i}`;
+    expCpuPages.appendChild(ec); expC.push(ec);
+
+    const eg = document.createElement('div'); eg.className = 'page'; eg.textContent = `P${i}`;
+    expGpuPages.appendChild(eg); expG.push(eg);
+
+    const uc = document.createElement('div'); uc.className = 'page filled-cpu'; uc.textContent = `P${i}`;
+    uniCpuPages.appendChild(uc); uniC.push(uc);
+
+    const ug = document.createElement('div'); ug.className = 'page'; ug.textContent = `P${i}`;
+    uniGpuPages.appendChild(ug); uniG.push(ug);
+  }
+
+  function spawnPacket(busEl, cls, label) {
+    const p = document.createElement('div');
+    p.className = `packet ${cls}`;
+    p.textContent = label;
+    busEl.appendChild(p);
+    setTimeout(() => p.remove(), 1200);
+  }
+
+  let memTimers = [];
+  document.getElementById('btnPlayMemFlow').addEventListener('click', () => {
+    memTimers.forEach(clearTimeout);
+    memTimers = [];
+
+    expC.forEach(p => { p.className = 'page filled-cpu'; });
+    expG.forEach(p => { p.className = 'page'; });
+    uniC.forEach(p => { p.className = 'page filled-cpu'; });
+    uniG.forEach(p => { p.className = 'page'; });
+
+    // 显式内存流程：1. 批量 H2D -> 2. Kernel 瞬间完成 -> 3. 批量 D2H
+    explicitStatus.textContent = '1/3 cudaMemcpy(H2D) 一次性批量拷贝...';
+    spawnPacket(expBus, 'go-right', 'ALL');
+
+    memTimers.push(setTimeout(() => {
+      expG.forEach(p => { p.className = 'page filled-gpu'; });
+      explicitStatus.textContent = '2/3 Kernel 纯显存计算（无缺页，~0.3ms）';
+    }, 1050));
+
+    memTimers.push(setTimeout(() => {
+      explicitStatus.textContent = '3/3 cudaMemcpy(D2H) 结果传回主机';
+      spawnPacket(expBus, 'go-left', 'OUT');
+    }, 2000));
+
+    memTimers.push(setTimeout(() => {
+      explicitStatus.textContent = '✅ 完成：传输与计算完全可控';
+    }, 3100));
+
+    // 统一内存流程：Kernel 执行期间逐页触发 Page Fault 迁移
+    unifiedStatus.textContent = '启动 Kernel → 首次访问 P0 触发 GPU 缺页...';
+    [0, 1, 2, 3].forEach((idx) => {
+      memTimers.push(setTimeout(() => {
+        uniG[idx].className = 'page fault';
+        unifiedStatus.textContent = `⚠ GPU Page Fault P${idx} → 驱动迁移页至显存`;
+        spawnPacket(uniBus, 'go-fault', `P${idx}`);
+        memTimers.push(setTimeout(() => {
+          uniC[idx].className = 'page';
+          uniG[idx].className = 'page filled-gpu';
+        }, 700));
+      }, 250 + idx * 800));
+    });
+
+    memTimers.push(setTimeout(() => {
+      unifiedStatus.textContent = '✅ Kernel 完成（总耗时 ~10.7ms，含缺页迁入开销）';
+    }, 3650));
+  });
+</script>
+</body>
+</html>
