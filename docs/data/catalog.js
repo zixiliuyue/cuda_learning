@@ -20,6 +20,8 @@ window.REPO_CATALOG = {
     "cudaDays": 44,
     "pythonDays": 94,
     "nmakeDays": 94,
+    "topicDocs": 94,
+    "anchorDocs": 20,
     "testFiles": 11,
     "testCases": 38,
     "commonKernels": 4,
@@ -300,6 +302,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-NVCC编译管线与PTX-SASS机制.md",
+        "title": "CUDA 进阶专题：NVCC 编译管线与 PTX / SASS 机制",
+        "path": "day01_hello_cuda/CUDA-进阶专题-NVCC编译管线与PTX-SASS机制.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -308,6 +316,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-NVCC编译管线与PTX-SASS机制.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -347,6 +356,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-GPU架构核心概念问答总结.md",
+        "title": "CUDA / GPU 架构核心概念问答总结",
+        "path": "day02_vector_add/CUDA-GPU架构核心概念问答总结.md",
+        "isAnchor": true
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -355,6 +370,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-GPU架构核心概念问答总结.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -394,6 +410,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-PCIe传输与UnifiedMemory缺页迁移.md",
+        "title": "CUDA 进阶专题：PCIe 传输链路与 Unified Memory 缺页迁移",
+        "path": "day03_matrix_add/CUDA-进阶专题-PCIe传输与UnifiedMemory缺页迁移.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -402,6 +424,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-PCIe传输与UnifiedMemory缺页迁移.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -441,6 +464,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题1-共享内存与银行冲突（Bank Conflict）.md",
+        "title": "CUDA 进阶专题 1：共享内存（Shared Memory）与银行冲突（Bank Conflict）",
+        "path": "day04_matrix_transpose/CUDA-专题1-共享内存与银行冲突（Bank Conflict）.md",
+        "isAnchor": true
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -449,6 +478,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题1-共享内存与银行冲突（Bank Conflict）.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -488,6 +518,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-GPU硬件参数与理论性能算账.md",
+        "title": "CUDA 进阶专题：GPU 硬件参数解剖与理论性能算账",
+        "path": "day05_device_query/CUDA-进阶专题-GPU硬件参数与理论性能算账.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -496,6 +532,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-GPU硬件参数与理论性能算账.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -536,6 +573,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题-GEMM性能优化七重境界.md",
+        "title": "CUDA 核心专题：GEMM 性能优化七重境界",
+        "path": "day06_tiled_matmul/CUDA-专题-GEMM性能优化七重境界.md",
+        "isAnchor": true
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -544,6 +587,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题-GEMM性能优化七重境界.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -584,6 +628,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-L1-L2缓存行与32B扇区访存剖析.md",
+        "title": "CUDA 进阶专题：L1 / L2 缓存行与 32B 扇区访存剖析",
+        "path": "day07_coalesced_access/CUDA-进阶专题-L1-L2缓存行与32B扇区访存剖析.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -592,6 +642,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-L1-L2缓存行与32B扇区访存剖析.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -632,6 +683,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题-寄存器分配与Occupancy深度权衡.md",
+        "title": "CUDA 核心专题：寄存器分配粒度、溢出剖析与 Occupancy 深度权衡",
+        "path": "day08_occupancy/CUDA-专题-寄存器分配与Occupancy深度权衡.md",
+        "isAnchor": true
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -640,6 +697,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题-寄存器分配与Occupancy深度权衡.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -680,6 +738,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题-Warp级原语与现代无锁并行归约.md",
+        "title": "CUDA 核心专题：Warp 级原语、独立线程调度与现代无锁并行归约",
+        "path": "day09_reduction/CUDA-专题-Warp级原语与现代无锁并行归约.md",
+        "isAnchor": true
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -688,6 +752,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题-Warp级原语与现代无锁并行归约.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -728,6 +793,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题-CUDA流隐式同步陷阱与硬件拷贝引擎.md",
+        "title": "CUDA 核心专题：多流隐式同步陷阱、硬件拷贝引擎与 DAG 编排",
+        "path": "day10_streams/CUDA-专题-CUDA流隐式同步陷阱与硬件拷贝引擎.md",
+        "isAnchor": true
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -736,6 +807,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题-CUDA流隐式同步陷阱与硬件拷贝引擎.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -776,6 +848,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-常量广播缓存与纹理2D空间局部性.md",
+        "title": "CUDA 进阶专题：常量广播缓存与纹理 2D 空间局部性剖析",
+        "path": "day11_constant_texture/CUDA-进阶专题-常量广播缓存与纹理2D空间局部性.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -784,6 +862,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-常量广播缓存与纹理2D空间局部性.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -824,6 +903,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-动态并行设备端队列与尾启动演进.md",
+        "title": "CUDA 进阶专题：动态并行设备端队列与尾启动演进（CDP1 → CDP2）",
+        "path": "day12_dynamic_parallel/CUDA-进阶专题-动态并行设备端队列与尾启动演进.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -832,6 +917,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-动态并行设备端队列与尾启动演进.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -871,6 +957,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-cuBLAS与cuBLASLt底层选核与列主序技巧.md",
+        "title": "CUDA 进阶专题：cuBLAS 与 cuBLASLt 底层选核与列主序技巧",
+        "path": "day13_cublas/CUDA-进阶专题-cuBLAS与cuBLASLt底层选核与列主序技巧.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -879,6 +971,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-cuBLAS与cuBLASLt底层选核与列主序技巧.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -918,6 +1011,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-cuFFT算法规划与Batch性能调优.md",
+        "title": "CUDA 进阶专题：cuFFT 算法规划与 Batch 性能调优",
+        "path": "day14_cufft/CUDA-进阶专题-cuFFT算法规划与Batch性能调优.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -926,6 +1025,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-cuFFT算法规划与Batch性能调优.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -965,6 +1065,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-2D卷积Halo边界策略与算法演进.md",
+        "title": "CUDA 进阶专题：2D 卷积 Halo 边界策略与算法演进",
+        "path": "day15_image_filter/CUDA-进阶专题-2D卷积Halo边界策略与算法演进.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -973,6 +1079,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-2D卷积Halo边界策略与算法演进.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1012,6 +1119,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-GPU并行排序体系与RadixSort底层.md",
+        "title": "CUDA 进阶专题：GPU 并行排序体系与 Radix Sort 底层剖析",
+        "path": "day16_sort/CUDA-进阶专题-GPU并行排序体系与RadixSort底层.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1020,6 +1133,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-GPU并行排序体系与RadixSort底层.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1059,6 +1173,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-前缀和演进与DecoupledLookBack单趟扫描.md",
+        "title": "CUDA 进阶专题：前缀和演进与 Decoupled Look-back 单趟扫描",
+        "path": "day17_scan/CUDA-进阶专题-前缀和演进与DecoupledLookBack单趟扫描.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1067,6 +1187,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-前缀和演进与DecoupledLookBack单趟扫描.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1106,6 +1227,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-不规则图计算负载均衡与Frontier扩展.md",
+        "title": "CUDA 进阶专题：不规则图计算负载均衡与 Frontier 扩展",
+        "path": "day18_graph_bfs/CUDA-进阶专题-不规则图计算负载均衡与Frontier扩展.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1114,6 +1241,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-不规则图计算负载均衡与Frontier扩展.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1153,6 +1281,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-GPU伪随机数独立性与Philox引擎剖析.md",
+        "title": "CUDA 进阶专题：GPU 伪随机数独立性与 Philox 引擎剖析",
+        "path": "day19_monte_carlo/CUDA-进阶专题-GPU伪随机数独立性与Philox引擎剖析.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1161,6 +1295,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-GPU伪随机数独立性与Philox引擎剖析.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1200,6 +1335,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-APOD系统化性能调优方法论.md",
+        "title": "CUDA 进阶专题：APOD 系统化性能调优方法论",
+        "path": "day20_performance_tuning/CUDA-进阶专题-APOD系统化性能调优方法论.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1208,6 +1349,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-APOD系统化性能调优方法论.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1248,6 +1390,12 @@ window.REPO_CATALOG = {
         "compression",
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-PyTorch扩展构建机制与ABI兼容实战.md",
+        "title": "CUDA 进阶专题：PyTorch 扩展构建机制与 ABI 兼容实战",
+        "path": "day21_pytorch_extension/CUDA-进阶专题-PyTorch扩展构建机制与ABI兼容实战.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1256,6 +1404,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-PyTorch扩展构建机制与ABI兼容实战.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1296,6 +1445,12 @@ window.REPO_CATALOG = {
         "compression",
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-Numba编译栈与Python写Kernel边界.md",
+        "title": "CUDA 进阶专题：Numba 编译栈与 Python 写 Kernel 边界",
+        "path": "day22_numba/CUDA-进阶专题-Numba编译栈与Python写Kernel边界.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1304,6 +1459,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-Numba编译栈与Python写Kernel边界.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1344,6 +1500,12 @@ window.REPO_CATALOG = {
         "compression",
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-OpenCV-GpuMat内存对齐与异步流流水线.md",
+        "title": "CUDA 进阶专题：OpenCV GpuMat 内存对齐与异步流流水线",
+        "path": "day23_opencv_cuda/CUDA-进阶专题-OpenCV-GpuMat内存对齐与异步流流水线.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1352,6 +1514,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-OpenCV-GpuMat内存对齐与异步流流水线.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1392,6 +1555,12 @@ window.REPO_CATALOG = {
         "compression",
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-TensorRT图优化器与Tactic引擎内幕.md",
+        "title": "CUDA 进阶专题：TensorRT 图优化器与 Tactic 引擎内幕",
+        "path": "day24_tensorrt/CUDA-进阶专题-TensorRT图优化器与Tactic引擎内幕.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1400,6 +1569,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-TensorRT图优化器与Tactic引擎内幕.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1440,6 +1610,12 @@ window.REPO_CATALOG = {
         "compression",
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-单机多卡拓扑P2P与NUMA亲和性.md",
+        "title": "CUDA 进阶专题：单机多卡拓扑、P2P DMA 与 NUMA 亲和性",
+        "path": "day25_multi_gpu/CUDA-进阶专题-单机多卡拓扑P2P与NUMA亲和性.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1448,6 +1624,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-单机多卡拓扑P2P与NUMA亲和性.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1488,6 +1665,12 @@ window.REPO_CATALOG = {
         "compression",
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-混合精度浮点格式与动态LossScaling底层.md",
+        "title": "CUDA 进阶专题：混合精度浮点格式与动态 Loss Scaling 底层",
+        "path": "day26_amp_training/CUDA-进阶专题-混合精度浮点格式与动态LossScaling底层.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1496,6 +1679,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-混合精度浮点格式与动态LossScaling底层.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1535,6 +1719,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-粒子模拟空间剖分与BarnesHut进阶.md",
+        "title": "CUDA 进阶专题：粒子模拟空间剖分与 Barnes-Hut 进阶",
+        "path": "day27_nbody/CUDA-进阶专题-粒子模拟空间剖分与BarnesHut进阶.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1543,6 +1733,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-粒子模拟空间剖分与BarnesHut进阶.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1582,6 +1773,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-GPU光追发散治理与Wavefront架构.md",
+        "title": "CUDA 进阶专题：GPU 光追发散治理与 Wavefront 架构",
+        "path": "day28_raytracing/CUDA-进阶专题-GPU光追发散治理与Wavefront架构.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1590,6 +1787,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-GPU光追发散治理与Wavefront架构.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1629,6 +1827,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-静态计算图推理引擎显存复用与调度.md",
+        "title": "CUDA 进阶专题：静态计算图推理引擎显存复用与调度",
+        "path": "day29_inference_engine/CUDA-进阶专题-静态计算图推理引擎显存复用与调度.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1637,6 +1841,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-静态计算图推理引擎显存复用与调度.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1676,6 +1881,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-GPU微架构演进全景（Volta到Blackwell）.md",
+        "title": "CUDA 进阶专题：GPU 微架构演进全景（Volta 到 Blackwell）",
+        "path": "day30_summary/CUDA-进阶专题-GPU微架构演进全景（Volta到Blackwell）.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1684,6 +1895,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-GPU微架构演进全景（Volta到Blackwell）.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1724,6 +1936,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题-FlashAttention演进全景（v1到v3与数学推导）.md",
+        "title": "CUDA 核心专题：FlashAttention 演进全景（v1 到 v3 与完整数学推导）",
+        "path": "day31_flash_attention/CUDA-专题-FlashAttention演进全景（v1到v3与数学推导）.md",
+        "isAnchor": true
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1732,6 +1950,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题-FlashAttention演进全景（v1到v3与数学推导）.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1772,6 +1991,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-稀疏矩阵格式全景与2比4结构化稀疏.md",
+        "title": "CUDA 进阶专题：稀疏矩阵格式全景与 2:4 结构化稀疏",
+        "path": "day32_cusparse/CUDA-进阶专题-稀疏矩阵格式全景与2比4结构化稀疏.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1780,6 +2005,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-稀疏矩阵格式全景与2比4结构化稀疏.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1820,6 +2046,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-CUDA-IPC跨进程显存共享与同步边界.md",
+        "title": "CUDA 进阶专题：CUDA IPC 跨进程显存共享与同步边界",
+        "path": "day33_cuda_ipc/CUDA-进阶专题-CUDA-IPC跨进程显存共享与同步边界.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1828,6 +2060,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-CUDA-IPC跨进程显存共享与同步边界.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1868,6 +2101,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题-CUDA显存分配器内幕与碎片治理.md",
+        "title": "CUDA 核心专题：CUDA 显存分配器内幕与碎片治理",
+        "path": "day34_memory_pool/CUDA-专题-CUDA显存分配器内幕与碎片治理.md",
+        "isAnchor": true
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1876,6 +2115,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题-CUDA显存分配器内幕与碎片治理.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1916,6 +2156,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题-Roofline建模与Nsight-WarpStall诊断心法.md",
+        "title": "CUDA 核心专题：多层级 Roofline 建模与 Nsight Warp Stall 诊断心法",
+        "path": "day35_nsight_profiling/CUDA-专题-Roofline建模与Nsight-WarpStall诊断心法.md",
+        "isAnchor": true
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1924,6 +2170,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题-Roofline建模与Nsight-WarpStall诊断心法.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -1963,6 +2210,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-pybind11零拷贝DLPack与GIL释放工程.md",
+        "title": "CUDA 进阶专题：pybind11 零拷贝、DLPack 跨框架互操作与 GIL 释放工程",
+        "path": "day36_pybind11_cuda/CUDA-进阶专题-pybind11零拷贝DLPack与GIL释放工程.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1971,6 +2224,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-pybind11零拷贝DLPack与GIL释放工程.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2010,6 +2264,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-ctypes-C-ABI边界与跨平台动态库实践.md",
+        "title": "CUDA 进阶专题：ctypes C ABI 边界与跨平台动态库实践",
+        "path": "day37_ctypes_cuda/CUDA-进阶专题-ctypes-C-ABI边界与跨平台动态库实践.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -2018,6 +2278,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-ctypes-C-ABI边界与跨平台动态库实践.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2057,6 +2318,12 @@ window.REPO_CATALOG = {
       "tracks": [
         "cuda-core"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-Cython混合编程MemoryView与三方案横评.md",
+        "title": "CUDA 进阶专题：Cython Typed MemoryView、无 GIL 调度与四方案工程横评",
+        "path": "day38_cython_cuda/CUDA-进阶专题-Cython混合编程MemoryView与三方案横评.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -2066,6 +2333,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-Cython混合编程MemoryView与三方案横评.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2108,6 +2376,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-NCCL通信原语语义与多流死锁避坑.md",
+        "title": "CUDA 进阶专题：NCCL 集合通信原语语义、引导机制与多流死锁避坑",
+        "path": "day39_nccl_allreduce/CUDA-进阶专题-NCCL通信原语语义与多流死锁避坑.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -2116,6 +2390,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-NCCL通信原语语义与多流死锁避坑.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2151,6 +2426,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题-PyTorch分发器ATen布局与CUDA扩展避坑.md",
+        "title": "CUDA 核心专题：PyTorch 分发器、ATen 张量内存布局与 CUDA 扩展避坑指南",
+        "path": "day40_pytorch_cuda_extension/CUDA-专题-PyTorch分发器ATen布局与CUDA扩展避坑.md",
+        "isAnchor": true
+      },
       "cuFiles": [
         "src/layer_norm_backward.cu",
         "src/layer_norm_forward.cu",
@@ -2165,6 +2446,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题-PyTorch分发器ATen布局与CUDA扩展避坑.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2210,12 +2492,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题-Triton编译器幕后与Block级编程心法.md",
+        "title": "CUDA 核心专题：Triton 编译器幕后流水线与 Block 级编程心法",
+        "path": "day41_triton_intro/CUDA-专题-Triton编译器幕后与Block级编程心法.md",
+        "isAnchor": true
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/triton_intro.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题-Triton编译器幕后与Block级编程心法.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2250,12 +2539,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-Triton-GEMM的L2Swizzle与Autotune调参法则.md",
+        "title": "CUDA 进阶专题：Triton GEMM 的 L2 Swizzle、硬件预算模型与 Autotune 调参法则",
+        "path": "day42_triton_matmul/CUDA-进阶专题-Triton-GEMM的L2Swizzle与Autotune调参法则.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/triton_matmul.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-Triton-GEMM的L2Swizzle与Autotune调参法则.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2290,12 +2586,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-Triton片上归约与数值稳定性精解.md",
+        "title": "CUDA 进阶专题：Triton 片上归约机制、数值稳定性与超长行分块精解",
+        "path": "day43_triton_fused/CUDA-进阶专题-Triton片上归约与数值稳定性精解.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/triton_fused.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-Triton片上归约与数值稳定性精解.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2330,12 +2633,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-Triton-FlashAttention因果掩码与反向设计.md",
+        "title": "CUDA 进阶专题：Triton FlashAttention 因果掩码拆分、exp2 加速与反向无原子设计",
+        "path": "day44_triton_flash_attn/CUDA-进阶专题-Triton-FlashAttention因果掩码与反向设计.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/triton_flash_attn.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-Triton-FlashAttention因果掩码与反向设计.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2370,12 +2680,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-Fused-MLP前反向融合不对称性解析.md",
+        "title": "CUDA 进阶专题：Fused MLP 前反向融合不对称性与 SwiGLU 重计算权衡",
+        "path": "day45_triton_fused_mlp/CUDA-进阶专题-Fused-MLP前反向融合不对称性解析.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/triton_fused_mlp.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-Fused-MLP前反向融合不对称性解析.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2410,12 +2727,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-Triton接入torch-compile与FakeTensor规范.md",
+        "title": "CUDA 进阶专题：Triton 接入 torch.compile、FakeTensor 推导与 CUDA Graph 规范",
+        "path": "day46_triton_torch_integration/CUDA-进阶专题-Triton接入torch-compile与FakeTensor规范.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/triton_torch_integration.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-Triton接入torch-compile与FakeTensor规范.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2450,12 +2774,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-工业级算子研发ROI选型决策框架.md",
+        "title": "CUDA 进阶专题：工业级算子研发 ROI 选型决策框架（从 Eager 到手写 PTX）",
+        "path": "day47_triton_summary/CUDA-进阶专题-工业级算子研发ROI选型决策框架.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/triton_summary.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-工业级算子研发ROI选型决策框架.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2491,12 +2822,19 @@ window.REPO_CATALOG = {
         "llm-inference",
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-Prefill与Decode计算本质与算术强度对比.md",
+        "title": "CUDA 进阶专题：Prefill 与 Decode 计算本质与算术强度对比",
+        "path": "day48_transformer_decoder/CUDA-进阶专题-Prefill与Decode计算本质与算术强度对比.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/transformer_decoder.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-Prefill与Decode计算本质与算术强度对比.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2532,12 +2870,19 @@ window.REPO_CATALOG = {
         "llm-inference",
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-KV-Cache显存精算与MHA到MLA压缩演进.md",
+        "title": "CUDA 进阶专题：KV Cache 显存精算与 MHA 到 MLA 压缩演进",
+        "path": "day49_kv_cache/CUDA-进阶专题-KV-Cache显存精算与MHA到MLA压缩演进.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/kv_cache.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-KV-Cache显存精算与MHA到MLA压缩演进.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2573,12 +2918,19 @@ window.REPO_CATALOG = {
         "llm-inference",
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题-LLM推理显存管理全景与PagedAttention.md",
+        "title": "CUDA 核心专题：LLM 推理显存管理全景与 PagedAttention",
+        "path": "day50_paged_attention/CUDA-专题-LLM推理显存管理全景与PagedAttention.md",
+        "isAnchor": true
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/paged_attention.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题-LLM推理显存管理全景与PagedAttention.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2614,12 +2966,19 @@ window.REPO_CATALOG = {
         "llm-inference",
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题-ContinuousBatching与PD分离架构权衡.md",
+        "title": "CUDA 核心专题：Continuous Batching 与 PD 分离架构权衡",
+        "path": "day51_dynamic_batching/CUDA-专题-ContinuousBatching与PD分离架构权衡.md",
+        "isAnchor": true
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/dynamic_batching.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题-ContinuousBatching与PD分离架构权衡.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2655,12 +3014,19 @@ window.REPO_CATALOG = {
         "llm-inference",
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-大词表GPU采样瓶颈与拒绝采样优化.md",
+        "title": "CUDA 进阶专题：大词表 GPU 采样瓶颈与拒绝采样优化",
+        "path": "day52_sampling/CUDA-进阶专题-大词表GPU采样瓶颈与拒绝采样优化.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/sampling.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-大词表GPU采样瓶颈与拒绝采样优化.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2696,12 +3062,19 @@ window.REPO_CATALOG = {
         "llm-inference",
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-推理权重量化与KV-Cache量化精度诊断.md",
+        "title": "CUDA 进阶专题：推理权重量化与 KV Cache 量化精度诊断",
+        "path": "day53_inference_quant/CUDA-进阶专题-推理权重量化与KV-Cache量化精度诊断.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/inference_quant.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-推理权重量化与KV-Cache量化精度诊断.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2737,12 +3110,19 @@ window.REPO_CATALOG = {
         "llm-inference",
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题3-算子融合（Kernel Fusion）实战案例.md",
+        "title": "CUDA 进阶专题 3：算子融合（Kernel Fusion）实战案例",
+        "path": "day54_fused_inference/CUDA-专题3-算子融合（Kernel Fusion）实战案例.md",
+        "isAnchor": true
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/fused_inference.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题3-算子融合（Kernel Fusion）实战案例.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2778,12 +3158,19 @@ window.REPO_CATALOG = {
         "llm-inference",
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-投机解码数学证明与树形验证演进.md",
+        "title": "CUDA 进阶专题：投机解码数学证明与树形验证演进",
+        "path": "day55_speculative_decoding/CUDA-进阶专题-投机解码数学证明与树形验证演进.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/speculative_decoding.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-投机解码数学证明与树形验证演进.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2819,12 +3206,19 @@ window.REPO_CATALOG = {
         "llm-inference",
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-LLM服务化排队论显存抢占与过载保护.md",
+        "title": "CUDA 进阶专题：LLM 服务化排队论、显存抢占与过载保护",
+        "path": "day56_inference_serving/CUDA-进阶专题-LLM服务化排队论显存抢占与过载保护.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/inference_serving.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-LLM服务化排队论显存抢占与过载保护.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2860,12 +3254,19 @@ window.REPO_CATALOG = {
         "llm-inference",
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-主流LLM推理引擎深度横评与选型.md",
+        "title": "CUDA 进阶专题：主流 LLM 推理引擎深度横评与选型",
+        "path": "day57_vllm_trtllm/CUDA-进阶专题-主流LLM推理引擎深度横评与选型.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/vllm_trtllm.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-主流LLM推理引擎深度横评与选型.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2901,12 +3302,19 @@ window.REPO_CATALOG = {
         "llm-inference",
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-推理引擎工程红线与端到端Benchmark口径.md",
+        "title": "CUDA 进阶专题：推理引擎工程红线与端到端 Benchmark 口径",
+        "path": "day58_mini_llm_engine/CUDA-进阶专题-推理引擎工程红线与端到端Benchmark口径.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/mini_llm_engine.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-推理引擎工程红线与端到端Benchmark口径.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2941,12 +3349,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-定点量化误差来源与整数矩阵乘展开.md",
+        "title": "CUDA 进阶专题：定点量化误差来源与整数矩阵乘展开",
+        "path": "day59_quant_basics/CUDA-进阶专题-定点量化误差来源与整数矩阵乘展开.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/quant_basics.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-定点量化误差来源与整数矩阵乘展开.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -2981,12 +3396,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-PTQ校准算法深挖与长尾精度保障.md",
+        "title": "CUDA 进阶专题：PTQ 校准算法深挖与长尾精度保障",
+        "path": "day60_ptq_calibration/CUDA-进阶专题-PTQ校准算法深挖与长尾精度保障.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/ptq_calibration.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-PTQ校准算法深挖与长尾精度保障.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3021,12 +3443,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-QAT梯度流STE与BN折叠工程陷阱.md",
+        "title": "CUDA 进阶专题：QAT 梯度流 STE 与 BN 折叠工程陷阱",
+        "path": "day61_qat/CUDA-进阶专题-QAT梯度流STE与BN折叠工程陷阱.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/qat.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-QAT梯度流STE与BN折叠工程陷阱.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3061,12 +3490,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题-大模型低比特量化底层剖析与演进.md",
+        "title": "CUDA 专题：大模型低比特量化底层剖析与演进",
+        "path": "day62_llm_quant/CUDA-专题-大模型低比特量化底层剖析与演进.md",
+        "isAnchor": true
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/llm_quant.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题-大模型低比特量化底层剖析与演进.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3101,12 +3537,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-剪枝硬件加速真相与2比4半结构化稀疏.md",
+        "title": "CUDA 进阶专题：剪枝硬件加速真相与 2:4 半结构化稀疏",
+        "path": "day63_pruning/CUDA-进阶专题-剪枝硬件加速真相与2比4半结构化稀疏.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/pruning.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-剪枝硬件加速真相与2比4半结构化稀疏.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3141,12 +3584,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-知识蒸馏损失函数与LLM在线蒸馏实践.md",
+        "title": "CUDA 进阶专题：知识蒸馏损失函数与 LLM 在线蒸馏实践",
+        "path": "day64_distillation/CUDA-进阶专题-知识蒸馏损失函数与LLM在线蒸馏实践.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/distillation.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-知识蒸馏损失函数与LLM在线蒸馏实践.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3181,12 +3631,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-TensorRT自定义PluginV3与动态Shape排错.md",
+        "title": "CUDA 进阶专题：TensorRT 自定义 PluginV3 与动态 Shape 排错",
+        "path": "day65_tensorrt_deep/CUDA-进阶专题-TensorRT自定义PluginV3与动态Shape排错.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/tensorrt_deep.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-TensorRT自定义PluginV3与动态Shape排错.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3221,12 +3678,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "compression"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-端侧部署硬约束与推理运行时选型.md",
+        "title": "CUDA 进阶专题：端侧部署硬约束与推理运行时选型",
+        "path": "day66_edge_deploy/CUDA-进阶专题-端侧部署硬约束与推理运行时选型.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/edge_deploy.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-端侧部署硬约束与推理运行时选型.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3261,12 +3725,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-分布式进程组初始化与Hang排查套路.md",
+        "title": "CUDA 进阶专题：分布式进程组初始化与 Hang 排查套路",
+        "path": "day67_distributed_basics/CUDA-进阶专题-分布式进程组初始化与Hang排查套路.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/distributed_basics.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-分布式进程组初始化与Hang排查套路.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3301,12 +3772,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-DDP梯度分桶Hook机制与性能陷阱.md",
+        "title": "CUDA 进阶专题：DDP 梯度分桶 Hook 机制与性能陷阱",
+        "path": "day68_ddp/CUDA-进阶专题-DDP梯度分桶Hook机制与性能陷阱.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/ddp.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-DDP梯度分桶Hook机制与性能陷阱.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3341,12 +3819,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题-大模型训练显存账本与ZeRO-FSDP通信精算.md",
+        "title": "CUDA 专题：大模型训练显存账本与 ZeRO / FSDP 通信精算",
+        "path": "day69_zero/CUDA-专题-大模型训练显存账本与ZeRO-FSDP通信精算.md",
+        "isAnchor": true
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/zero.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题-大模型训练显存账本与ZeRO-FSDP通信精算.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3381,12 +3866,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-Megatron张量并行数学等价与通信消除.md",
+        "title": "CUDA 进阶专题：Megatron 张量并行数学等价与通信消除",
+        "path": "day70_tensor_parallel/CUDA-进阶专题-Megatron张量并行数学等价与通信消除.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/tensor_parallel.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-Megatron张量并行数学等价与通信消除.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3421,12 +3913,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-流水线并行气泡率推导与调度演进.md",
+        "title": "CUDA 进阶专题：流水线并行气泡率推导与调度演进",
+        "path": "day71_pipeline_parallel/CUDA-进阶专题-流水线并行气泡率推导与调度演进.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/pipeline_parallel.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-流水线并行气泡率推导与调度演进.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3461,12 +3960,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-序列并行与长上下文ContextParallel辨析.md",
+        "title": "CUDA 进阶专题：序列并行与长上下文 ContextParallel 辨析",
+        "path": "day72_sequence_parallel/CUDA-进阶专题-序列并行与长上下文ContextParallel辨析.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/sequence_parallel.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-序列并行与长上下文ContextParallel辨析.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3501,12 +4007,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-MoE专家并行AllToAll瓶颈与GroupedGEMM.md",
+        "title": "CUDA 进阶专题：MoE 专家并行 AllToAll 瓶颈与 GroupedGEMM",
+        "path": "day73_moe/CUDA-进阶专题-MoE专家并行AllToAll瓶颈与GroupedGEMM.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/moe.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-MoE专家并行AllToAll瓶颈与GroupedGEMM.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3541,12 +4054,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题-3D与4D混合并行硬件拓扑映射法则.md",
+        "title": "CUDA 核心专题：3D 与 4D/5D 混合并行硬件拓扑映射法则",
+        "path": "day74_3d_parallel/CUDA-专题-3D与4D混合并行硬件拓扑映射法则.md",
+        "isAnchor": true
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/hybrid_parallel.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题-3D与4D混合并行硬件拓扑映射法则.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3581,12 +4101,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-选择性激活重计算与显存算力帕累托前沿.md",
+        "title": "CUDA 进阶专题：选择性激活重计算与显存算力帕累托前沿",
+        "path": "day75_gradient_checkpoint/CUDA-进阶专题-选择性激活重计算与显存算力帕累托前沿.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/gradient_checkpoint.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-选择性激活重计算与显存算力帕累托前沿.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3621,12 +4148,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-Megatron-LM工业级架构与DistributedOptimizer.md",
+        "title": "CUDA 进阶专题：Megatron-LM 工业级架构与 DistributedOptimizer",
+        "path": "day76_megatron/CUDA-进阶专题-Megatron-LM工业级架构与DistributedOptimizer.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/megatron.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-Megatron-LM工业级架构与DistributedOptimizer.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3661,12 +4195,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-FSDP到FSDP2-DTensor架构演进剖析.md",
+        "title": "CUDA 进阶专题：FSDP 到 FSDP2-DTensor 架构演进剖析",
+        "path": "day77_fsdp/CUDA-进阶专题-FSDP到FSDP2-DTensor架构演进剖析.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/fsdp.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-FSDP到FSDP2-DTensor架构演进剖析.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3701,12 +4242,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-计算通信重叠极限艺术与SM抢占治理.md",
+        "title": "CUDA 进阶专题：计算通信重叠极限艺术与 SM 抢占治理",
+        "path": "day78_overlap/CUDA-进阶专题-计算通信重叠极限艺术与SM抢占治理.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/overlap.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-计算通信重叠极限艺术与SM抢占治理.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3741,12 +4289,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-万卡集群MFU精算与Straggler慢节点定位.md",
+        "title": "CUDA 进阶专题：万卡集群 MFU 精算与 Straggler 慢节点定位",
+        "path": "day79_train_profiling/CUDA-进阶专题-万卡集群MFU精算与Straggler慢节点定位.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/train_profiling.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-万卡集群MFU精算与Straggler慢节点定位.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3781,12 +4336,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-扩展性评估方法论与全局Batch缩放律.md",
+        "title": "CUDA 进阶专题：扩展性评估方法论与全局 Batch 缩放律",
+        "path": "day80_multicard_training/CUDA-进阶专题-扩展性评估方法论与全局Batch缩放律.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/multicard_training.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-扩展性评估方法论与全局Batch缩放律.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3821,12 +4383,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题-NCCL集合通信算法底层与AlphaBeta推导.md",
+        "title": "CUDA 核心专题：NCCL 集合通信算法底层与 Alpha-Beta 推导",
+        "path": "day81_nccl_algorithms/CUDA-专题-NCCL集合通信算法底层与AlphaBeta推导.md",
+        "isAnchor": true
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/nccl_algorithms.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题-NCCL集合通信算法底层与AlphaBeta推导.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3861,12 +4430,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-GPU互联拓扑NVLink与RDMA拥塞控制深潜.md",
+        "title": "CUDA 进阶专题：GPU 互联拓扑、NVLink 与 RDMA 拥塞控制深潜",
+        "path": "day82_interconnect/CUDA-进阶专题-GPU互联拓扑NVLink与RDMA拥塞控制深潜.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/interconnect.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-GPU互联拓扑NVLink与RDMA拥塞控制深潜.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3901,12 +4477,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-CUTLASS与CuTe代数Layout编程抽象.md",
+        "title": "CUDA 进阶专题：CUTLASS 3.x 与 CuTe 代数 Layout 编程抽象",
+        "path": "day83_cutlass/CUDA-进阶专题-CUTLASS与CuTe代数Layout编程抽象.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/cutlass_intro.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-CUTLASS与CuTe代数Layout编程抽象.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3941,12 +4524,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-万亿参数异步Checkpoint与快恢复RTO工程.md",
+        "title": "CUDA 进阶专题：万亿参数异步 Checkpoint 与快恢复 RTO 工程",
+        "path": "day84_checkpoint/CUDA-进阶专题-万亿参数异步Checkpoint与快恢复RTO工程.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/checkpoint.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-万亿参数异步Checkpoint与快恢复RTO工程.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -3981,12 +4571,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-大规模训练数据管道与小文件元数据风暴治理.md",
+        "title": "CUDA 进阶专题：大规模训练数据管道与小文件元数据风暴治理",
+        "path": "day85_storage/CUDA-进阶专题-大规模训练数据管道与小文件元数据风暴治理.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/storage.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-大规模训练数据管道与小文件元数据风暴治理.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -4021,12 +4618,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-GPUDirectStorage零拷贝IO路径剖析.md",
+        "title": "CUDA 进阶专题：GPUDirect Storage (GDS) 零拷贝 I/O 路径剖析",
+        "path": "day86_gpudirect_storage/CUDA-进阶专题-GPUDirectStorage零拷贝IO路径剖析.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/gpudirect_storage.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-GPUDirectStorage零拷贝IO路径剖析.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -4061,12 +4665,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-PyTorch-C10-ATen内核与Autograd钩子机制.md",
+        "title": "CUDA 进阶专题：PyTorch C10/ATen 内核与 Autograd 钩子机制",
+        "path": "day87_pytorch_internals/CUDA-进阶专题-PyTorch-C10-ATen内核与Autograd钩子机制.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/pytorch_internals.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-PyTorch-C10-ATen内核与Autograd钩子机制.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -4101,12 +4712,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-生产GPU故障诊断手册（Xid-Watchdog-NaN）.md",
+        "title": "CUDA 进阶专题：生产 GPU 故障诊断手册（Xid · Watchdog · NaN）",
+        "path": "day88_troubleshooting/CUDA-进阶专题-生产GPU故障诊断手册（Xid-Watchdog-NaN）.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/troubleshooting.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-生产GPU故障诊断手册（Xid-Watchdog-NaN）.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -4141,12 +4759,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-异构与国产AI芯片迁移架构映射指南.md",
+        "title": "CUDA 进阶专题：异构与国产 AI 芯片迁移架构映射指南",
+        "path": "day89_domestic_chips/CUDA-进阶专题-异构与国产AI芯片迁移架构映射指南.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/domestic_chips.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-异构与国产AI芯片迁移架构映射指南.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -4181,12 +4806,19 @@ window.REPO_CATALOG = {
       "tracks": [
         "distributed"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-AI-Infra能力图谱与简历级项目量化呈现.md",
+        "title": "CUDA 进阶专题：AI Infra 能力图谱与简历级项目量化呈现",
+        "path": "day90_capstone/CUDA-进阶专题-AI-Infra能力图谱与简历级项目量化呈现.md",
+        "isAnchor": false
+      },
       "cuFiles": [],
       "pyFiles": [
         "python/capstone.py"
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-AI-Infra能力图谱与简历级项目量化呈现.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -4222,6 +4854,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题2-双缓冲流水线实战（CUDA与Ascend C）.md",
+        "title": "CUDA 进阶专题 2：双缓冲流水线实战（CUDA 与 Ascend C 对照）",
+        "path": "day91_tensor_core_wmma/CUDA-专题2-双缓冲流水线实战（CUDA与Ascend C）.md",
+        "isAnchor": true
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -4230,6 +4868,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题2-双缓冲流水线实战（CUDA与Ascend C）.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -4269,6 +4908,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-专题-消除CPU-Launch-Bound与CUDA-Graph工程实践.md",
+        "title": "CUDA 进阶专题：消除 CPU Launch Bound 与 CUDA Graph 工程实践",
+        "path": "day92_cuda_graph/CUDA-专题-消除CPU-Launch-Bound与CUDA-Graph工程实践.md",
+        "isAnchor": true
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -4277,6 +4922,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-专题-消除CPU-Launch-Bound与CUDA-Graph工程实践.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -4312,6 +4958,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-AI生成CUDA代码的系统化审阅与Sanitizer门禁.md",
+        "title": "CUDA 进阶专题：AI 生成 CUDA 代码的系统化审阅与 Sanitizer 门禁",
+        "path": "day93_ai_code_review_lab/CUDA-进阶专题-AI生成CUDA代码的系统化审阅与Sanitizer门禁.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -4320,6 +4972,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-AI生成CUDA代码的系统化审阅与Sanitizer门禁.md",
         "README.md",
         "build.bat",
         "build.sh",
@@ -4359,6 +5012,12 @@ window.REPO_CATALOG = {
         "cuda-core",
         "llm-inference"
       ],
+      "topicDoc": {
+        "name": "CUDA-进阶专题-原生PagedAttention-Decode算子极致调优.md",
+        "title": "CUDA 进阶专题：原生 PagedAttention Decode 算子极致调优",
+        "path": "day94_paged_attention_cuda/CUDA-进阶专题-原生PagedAttention-Decode算子极致调优.md",
+        "isAnchor": false
+      },
       "cuFiles": [
         "src/main.cu"
       ],
@@ -4367,6 +5026,7 @@ window.REPO_CATALOG = {
       ],
       "files": [
         "CMakeLists.txt",
+        "CUDA-进阶专题-原生PagedAttention-Decode算子极致调优.md",
         "README.md",
         "build.bat",
         "build.sh",

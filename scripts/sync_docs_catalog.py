@@ -346,6 +346,24 @@ def parse_day(day_dir: Path) -> dict[str, Any]:
     elif day_num in (82, 86, 89):
         gpu_req = "theory"
 
+    # Detect standalone deep-dive topic guide (CUDA-*.md) inside day dir
+    topic_doc = None
+    topic_candidates = sorted(day_dir.glob("CUDA-*.md"))
+    if topic_candidates:
+        td = topic_candidates[0]
+        td_title = td.stem
+        for line in read_text(td).splitlines():
+            if line.startswith("# "):
+                td_title = strip_md(line[2:])
+                break
+        is_anchor = td.name.startswith("CUDA-专题") or td.name == "CUDA-GPU架构核心概念问答总结.md"
+        topic_doc = {
+            "name": td.name,
+            "title": td_title,
+            "path": f"{day_dir.name}/{td.name}",
+            "isAnchor": is_anchor,
+        }
+
     return {
         "day": day_num,
         "code": f"DAY {day_num:02d}",
@@ -360,6 +378,7 @@ def parse_day(day_dir: Path) -> dict[str, Any]:
         "hasNmake": has_nmake,
         "gpuReq": gpu_req,
         "tracks": tracks_for_day(day_num, stage["id"]),
+        "topicDoc": topic_doc,
         "cuFiles": cu_files,
         "pyFiles": py_files,
         "files": key_files[:14],
@@ -659,6 +678,8 @@ def build_catalog() -> dict[str, Any]:
     cuda_days = sum(1 for d in days if d["hasCuda"])
     py_days = sum(1 for d in days if d["hasPython"])
     nmake_days = sum(1 for d in days if d["hasNmake"])
+    topic_docs = sum(1 for d in days if d.get("topicDoc"))
+    anchor_docs = sum(1 for d in days if d.get("topicDoc") and d["topicDoc"].get("isAnchor"))
 
     guides = [
         {"name": "CUDA 基础 40 天大纲", "path": "docs/guides/CURRICULUM_01_40.md", "desc": "Day 01–40 通用 CUDA 基础、阶段承接与每日实战目标"},
@@ -686,6 +707,8 @@ def build_catalog() -> dict[str, Any]:
             "cudaDays": cuda_days,
             "pythonDays": py_days,
             "nmakeDays": nmake_days,
+            "topicDocs": topic_docs,
+            "anchorDocs": anchor_docs,
             "testFiles": tests["fileCount"],
             "testCases": tests["caseCount"],
             "commonKernels": len([k for k in common["kernels"] if k["name"].endswith(".cuh")]),

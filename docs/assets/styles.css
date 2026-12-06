@@ -938,6 +938,21 @@ kbd {
 .tag-chip.cuda { color: var(--c-cuda); background: var(--c-cuda-bg); border-color: transparent; font-weight: 700; }
 .tag-chip.py { color: var(--c-qt); background: var(--c-qt-bg); border-color: transparent; }
 .tag-chip.multi { color: var(--c-sd); background: var(--c-sd-bg); border-color: transparent; }
+.tag-chip.topic { color: var(--c-ops); background: var(--c-ops-bg); border-color: transparent; }
+.tag-chip.anchor { color: var(--c-sd); background: var(--c-sd-bg); border-color: var(--c-sd); font-weight: 700; }
+
+.topic-callout {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--c-ops);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.topic-callout.anchor { border-left-color: var(--c-sd); }
+.topic-callout-title { font-weight: 700; font-size: 0.88rem; color: var(--ink); line-height: 1.4; }
 
 /* ---------- QingTian & Speed-Demon & Toolkit ---------- */
 .cards-3 {

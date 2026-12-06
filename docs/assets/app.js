@@ -267,7 +267,7 @@
         <div class="pillar-card" style="--pc:var(--c-cuda);--pbg:var(--c-cuda-bg)" data-goto="curriculum">
           <div class="pillar-top"><span class="pillar-code">CURRICULUM</span><span class="pillar-metric">${s.totalDays} Days · ${s.totalStages} Stages</span></div>
           <h3>CUDA &amp; AI Infra 94 天体系</h3>
-          <p>覆盖 Day 1–40 通用 CUDA、Day 41–90 Triton/LLM推理/量化部署/分布式训练、Day 91–94 现代硬件指令与原生 PagedAttention。</p>
+          <p>覆盖 Day 1–40 通用 CUDA、Day 41–90 Triton/LLM推理/量化部署/分布式训练、Day 91–94 现代硬件指令与原生 PagedAttention，并配齐 <strong>${s.topicDocs || 0} 篇</strong>零重复独立深度专题。</p>
           <div class="pillar-cta">进入 94 天路线图 →</div>
         </div>
         <div class="pillar-card" style="--pc:var(--c-qt);--pbg:var(--c-qt-bg)" data-goto="qingtian">
@@ -351,12 +351,14 @@
       if (state.cTrack !== 'all' && !d.tracks.includes(state.cTrack)) return false;
       if (state.cLang === 'cuda' && !d.hasCuda) return false;
       if (state.cLang === 'py-only' && d.hasCuda) return false;
+      if (state.cLang === 'anchor' && !(d.topicDoc && d.topicDoc.isAnchor)) return false;
       if (state.cGpu !== 'all' && d.gpuReq !== state.cGpu) return false;
       const isDone = state.doneDays.has(d.day);
       if (state.cStatus === 'done' && !isDone) return false;
       if (state.cStatus === 'todo' && isDone) return false;
       if (q) {
-        const hay = `${d.code} ${d.dir} ${d.title} ${d.summary} ${d.objectives.join(' ')}`.toLowerCase();
+        const tdText = d.topicDoc ? `${d.topicDoc.title} ${d.topicDoc.name}` : '';
+        const hay = `${d.code} ${d.dir} ${d.title} ${d.summary} ${d.objectives.join(' ')} ${tdText}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -419,9 +421,10 @@
                       <div class="badge-row">
                         ${d.hasCuda ? '<span class="tag-chip cuda">CUDA .cu</span>' : ''}
                         ${d.hasPython ? '<span class="tag-chip py">Python</span>' : ''}
-                        ${d.hasNmake ? '<span class="tag-chip">NMake</span>' : ''}
+                        ${d.topicDoc ? (d.topicDoc.isAnchor
+                          ? `<span class="tag-chip anchor" title="${esc(d.topicDoc.title)}">★ 核心专题</span>`
+                          : `<span class="tag-chip topic" title="${esc(d.topicDoc.title)}">进阶专题</span>`) : ''}
                         ${d.gpuReq === 'multi' ? '<span class="tag-chip multi">多卡/模拟</span>' : ''}
-                        ${d.gpuReq === 'theory' ? '<span class="tag-chip">原理/工程</span>' : ''}
                       </div>
                     </article>
                   `;
@@ -464,6 +467,7 @@
             <button class="pill-btn ${state.cLang === 'all' ? 'active' : ''}" data-clang="all" type="button">双语言</button>
             <button class="pill-btn ${state.cLang === 'cuda' ? 'active' : ''}" data-clang="cuda" type="button">含原生 .cu (${DATA.stats.cudaDays})</button>
             <button class="pill-btn ${state.cLang === 'py-only' ? 'active' : ''}" data-clang="py-only" type="button">纯 Python (${DATA.stats.totalDays - DATA.stats.cudaDays})</button>
+            <button class="pill-btn ${state.cLang === 'anchor' ? 'active' : ''}" data-clang="anchor" type="button">★ 核心长专题 (${DATA.stats.anchorDocs || 0})</button>
           </div>
           <span class="filter-meta">显示 ${filtered.length} / ${DATA.stats.totalDays} 天</span>
           ${(state.cSearch || state.cPart !== 'all' || state.cTrack !== 'all' || state.cLang !== 'all' || state.cGpu !== 'all' || state.cStatus !== 'all')
@@ -833,6 +837,17 @@
 
       ${d.summary ? `<p style="margin:0;font-size:0.88rem;color:var(--ink-2);">${esc(d.summary)}</p>` : ''}
 
+      ${d.topicDoc ? `
+        <div class="topic-callout ${d.topicDoc.isAnchor ? 'anchor' : ''}">
+          <div class="drawer-sec-title" style="margin-bottom:0;">${d.topicDoc.isAnchor ? '★ 核心深度专题' : '配套进阶专题'}</div>
+          <div class="topic-callout-title">${esc(d.topicDoc.title)}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a class="btn btn-primary" href="../${esc(d.topicDoc.path)}" target="_blank">阅读深度专题 ↗</a>
+            <button class="btn" data-copy-text="${esc(d.topicDoc.path)}" data-copy-label="专题路径" type="button">复制路径</button>
+          </div>
+        </div>
+      ` : ''}
+
       ${d.objectives.length ? `
         <div>
           <div class="drawer-sec-title">学习目标</div>
@@ -901,13 +916,23 @@
   const SEARCH_INDEX = (function buildIndex() {
     const idx = [];
     DATA.days.forEach((d) => {
+      const tdText = d.topicDoc ? ` ${d.topicDoc.title} ${d.topicDoc.name}` : '';
       idx.push({
         type: 'DAY',
         title: `${d.code} · ${d.title}`,
         sub: `${d.dir} — ${d.summary}`,
-        search: `${d.code} ${d.dir} ${d.title} ${d.summary} ${d.objectives.join(' ')}`.toLowerCase(),
+        search: `${d.code} ${d.dir} ${d.title} ${d.summary} ${d.objectives.join(' ')}${tdText}`.toLowerCase(),
         action: () => { setView('curriculum'); openDayDrawer(d.day); },
       });
+      if (d.topicDoc) {
+        idx.push({
+          type: d.topicDoc.isAnchor ? 'CORE-DOC' : 'TOPIC',
+          title: `${d.code} 专题 · ${d.topicDoc.title}`,
+          sub: d.topicDoc.path,
+          search: `专题 topic ${d.code} ${d.dir} ${d.topicDoc.title} ${d.topicDoc.name}`.toLowerCase(),
+          action: () => { setView('curriculum'); openDayDrawer(d.day); },
+        });
+      }
     });
     DATA.qingtian.internals.forEach((m) => {
       idx.push({
