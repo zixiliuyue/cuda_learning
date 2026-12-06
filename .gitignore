@@ -2,6 +2,7 @@
 
 # 编译产物
 build/
+build-nmake/
 cmake-build-*/
 *.exe
 *.out
