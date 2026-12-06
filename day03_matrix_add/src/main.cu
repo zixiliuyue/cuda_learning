@@ -343,6 +343,8 @@ int main(void)
 
     // 验证统一内存结果
     printf("\n[主机] 验证统一内存结果 ...\n");
+    // 统一内存使用了新随机输入，必须重新计算对应的 CPU 参考结果。
+    matrix_add_cpu(u_a, u_b, h_c_ref, MATRIX_COLS, MATRIX_ROWS);
     int is_unified_correct = compare_float_arrays(u_c, h_c_ref, num_elements, TOLERANCE);
 
     // 释放统一内存

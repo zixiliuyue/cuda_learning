@@ -21,7 +21,7 @@
 __global__ void scan_up_sweep_kernel(float* d_data, int n, int stride)
 {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
-    int idx = (tid + 1) * stride * 2 - 1;
+    size_t idx = ((size_t)tid + 1) * (size_t)stride * 2 - 1;
     if (idx < n)
     {
         d_data[idx] += d_data[idx - stride];
@@ -34,7 +34,7 @@ __global__ void scan_up_sweep_kernel(float* d_data, int n, int stride)
 __global__ void scan_down_sweep_kernel(float* d_data, int n, int stride)
 {
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
-    int idx = (tid + 1) * stride * 2 - 1;
+    size_t idx = ((size_t)tid + 1) * (size_t)stride * 2 - 1;
     if (idx < n)
     {
         float temp = d_data[idx - stride];
@@ -45,10 +45,11 @@ __global__ void scan_down_sweep_kernel(float* d_data, int n, int stride)
 
 void scan_cpu(const float* in, float* out, int n)
 {
-    out[0] = in[0];
+    // GPU 采用排他前缀和，CPU 参考也必须采用相同语义。
+    out[0] = 0.0f;
     for (int i = 1; i < n; i++)
     {
-        out[i] = out[i - 1] + in[i];
+        out[i] = out[i - 1] + in[i - 1];
     }
 }
 
@@ -90,7 +91,7 @@ int main(void)
 
     // 将最后一个元素置零（Exclusive Scan）
     float zero = 0.0f;
-    cudaMemcpy(&d_data[n - 1], &zero, sizeof(float), cudaMemcpyHostToDevice);
+    CUDA_SAFE_CALL(cudaMemcpy(&d_data[n - 1], &zero, sizeof(float), cudaMemcpyHostToDevice));
 
     // Down-sweep
     for (int stride = n / 2; stride >= 1; stride /= 2)
@@ -98,7 +99,7 @@ int main(void)
         scan_down_sweep_kernel<<<num_blocks, BLOCK_SIZE>>>(d_data, n, stride);
     }
 
-    cudaDeviceSynchronize();
+    CUDA_SAFE_CALL(cudaDeviceSynchronize());
     gpu_timer_stop(&timer_gpu);
     gpu_timer_print(&timer_gpu, "GPU Blelloch Scan");
 
@@ -141,5 +142,5 @@ int main(void)
     gpu_timer_destroy(&timer_cpu);
 
     printf("[主机] 程序正常退出。\n\n");
-    return 0;
+    return correct ? 0 : 1;
 }

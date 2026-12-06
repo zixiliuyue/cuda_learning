@@ -44,7 +44,7 @@ def load_library():
         - Windows : cuda_ctypes.dll
         - Linux   : libcuda_ctypes.so  (CMake 会自动加 lib 前缀)
         - macOS   : libcuda_ctypes.dylib
-    这里对可能的输出目录（build、build/Release）都做了探测，
+    这里对可能的输出目录（build、build/Release、build-nmake）都做了探测，
     以兼容不同平台/生成器的输出布局。
     """
     here = os.path.dirname(os.path.abspath(__file__))
@@ -59,6 +59,7 @@ def load_library():
 
     # 候选目录：Windows 的 MSVC 生成器会把 dll 放进 Release/Debug 子目录
     candidate_dirs = [
+        os.path.join(here, "..", "build-nmake"),
         build_dir,
         os.path.join(build_dir, "Release"),
         os.path.join(build_dir, "Debug"),
@@ -73,6 +74,7 @@ def load_library():
 
     print("[错误] 未找到动态库，请先编译：")
     print("       Windows -> 运行 build.bat")
+    print("       Windows NMake -> 运行 build_nmake.bat")
     print("       Linux   -> 运行 ./build.sh")
     sys.exit(1)
 

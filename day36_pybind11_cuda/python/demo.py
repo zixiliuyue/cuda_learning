@@ -29,8 +29,9 @@ import time
 
 # ------------------------------------------------------------
 # 尝试加载编译好的 CUDA 扩展模块
-#   我们把 build/ 目录加入搜索路径，这样就能 import 到 .pyd / .so
+#   优先使用 NMake 构建结果，再查找原有 build/ 目录。
 # ------------------------------------------------------------
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'build-nmake'))
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'build'))
 
 try:

@@ -10,7 +10,7 @@
  *          - 进程 B（消费者）：接收句柄，打开同一块显存并读取
  *          句柄通常通过共享内存、Unix Domain Socket、命名管道等方式传递。
  *
- *          本示例在【单进程】内模拟完整 IPC 流程（教学目的），核心 API：
+ *          本示例启动独立消费者进程，传递 IPC 句柄并同步，核心 API：
  *          - cudaIpcGetMemHandle()   : 从设备指针获取可共享的内存句柄
  *          - cudaIpcOpenMemHandle()  : 从句柄映射出本进程可用的设备指针
  *          - cudaIpcCloseMemHandle() : 关闭（取消映射）打开的共享内存
@@ -29,6 +29,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <ctype.h>
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#include <sys/wait.h>
+#endif
 #include <cuda_runtime.h>
 #include "cuda_utils.h"
 #include "timer.h"
@@ -87,41 +94,63 @@ static void print_ipc_handle(const cudaIpcMemHandle_t& handle, int n_bytes)
     printf("  IPC 句柄总大小: %zu 字节\n", sizeof(cudaIpcMemHandle_t));
 }
 
-/**
- * @brief  演示 IPC 事件同步机制（单进程模拟）
- *
- * @details 真实场景中，进程 A 在流上记录一个 IPC 事件并导出句柄，
- *          进程 B 打开该事件句柄后可以用 cudaStreamWaitEvent 等待 A 的工作完成，
- *          从而实现跨进程的 GPU 端同步（无需 CPU 介入）。
- */
-static void demo_ipc_event(void)
+/** 将 IPC 句柄编码成十六进制，供启动的子进程接收。 */
+static void encode_handle(const void* handle, size_t size, char* output)
 {
-    printf("\n-------------------------------------------------------------\n");
-    printf("[演示 3] IPC 事件同步 (cudaIpcGetEventHandle)\n");
-    printf("-------------------------------------------------------------\n");
+    const unsigned char* bytes = (const unsigned char*)handle;
+    for (size_t i = 0; i < size; ++i) sprintf(output + i * 2, "%02x", bytes[i]);
+}
 
-    // 创建带 IPC 能力的事件（必须同时指定 cudaEventInterprocess 与 cudaEventDisableTiming）
-    cudaEvent_t event;
-    CUDA_SAFE_CALL(cudaEventCreateWithFlags(
-        &event, cudaEventInterprocess | cudaEventDisableTiming));
+/** 从启动参数恢复 IPC 句柄；格式不正确时返回 false。 */
+static bool decode_handle(const char* input, void* handle, size_t size)
+{
+    if (strlen(input) != size * 2) return false;
+    unsigned char* bytes = (unsigned char*)handle;
+    for (size_t i = 0; i < size; ++i) {
+        if (!isxdigit((unsigned char)input[i * 2]) ||
+            !isxdigit((unsigned char)input[i * 2 + 1])) return false;
+        unsigned int value;
+        if (sscanf(input + i * 2, "%2x", &value) != 1) return false;
+        bytes[i] = (unsigned char)value;
+    }
+    return true;
+}
 
-    // 生产者端：导出事件句柄
+/** 消费者在独立进程中等待生产者事件，映射并修改共享内存。 */
+static int run_consumer(const char* memory_arg, const char* event_arg)
+{
+    cudaIpcMemHandle_t memory_handle;
     cudaIpcEventHandle_t event_handle;
-    CUDA_SAFE_CALL(cudaIpcGetEventHandle(&event_handle, event));
-    printf("  [生产者] 已导出 IPC 事件句柄 (大小 %zu 字节)\n", sizeof(cudaIpcEventHandle_t));
-
-    // 消费者端：打开事件句柄（单进程中得到的是指向同一事件的句柄）
-    cudaEvent_t imported_event;
-    CUDA_SAFE_CALL(cudaIpcOpenEventHandle(&imported_event, event_handle));
-    printf("  [消费者] 已打开 IPC 事件句柄，可用于 cudaStreamWaitEvent 跨进程同步\n");
-
-    // 在默认流记录事件，并同步等待
-    CUDA_SAFE_CALL(cudaEventRecord(event, 0));
-    CUDA_SAFE_CALL(cudaEventSynchronize(event));
-    printf("  [同步] 事件已触发，跨进程同步流程演示完成\n");
-
-    CUDA_SAFE_CALL(cudaEventDestroy(imported_event));
+    if (!decode_handle(memory_arg, &memory_handle, sizeof(memory_handle)) ||
+        !decode_handle(event_arg, &event_handle, sizeof(event_handle))) return 1;
+    cudaEvent_t event;
+    CUDA_SAFE_CALL(cudaIpcOpenEventHandle(&event, event_handle));
+    CUDA_SAFE_CALL(cudaStreamWaitEvent(0, event, 0));
+    float* data = nullptr;
+    CUDA_SAFE_CALL(cudaIpcOpenMemHandle((void**)&data, memory_handle, cudaIpcMemLazyEnablePeerAccess));
+    consumer_kernel<<<(ARRAY_SIZE + BLOCK_SIZE - 1) / BLOCK_SIZE, BLOCK_SIZE>>>(data, ARRAY_SIZE);
+    CHECK_KERNEL_ERROR();
+    CUDA_SAFE_CALL(cudaDeviceSynchronize());
+    CUDA_SAFE_CALL(cudaIpcCloseMemHandle(data));
     CUDA_SAFE_CALL(cudaEventDestroy(event));
+    return 0;
+}
+
+/** 启动并等待独立消费者进程，返回其退出状态。 */
+static int launch_consumer(const char* executable, const char* memory_arg, const char* event_arg)
+{
+    const char* args[] = {executable, "--consumer", memory_arg, event_arg, nullptr};
+#ifdef _WIN32
+    return (int)_spawnv(_P_WAIT, executable, args);
+#else
+    pid_t child = fork();
+    // execvp 支持通过 PATH 查找程序名，也支持相对路径和绝对路径。
+    if (child == 0) { execvp(executable, (char* const*)args); _exit(127); }
+    if (child < 0) return 1;
+    int status = 0;
+    if (waitpid(child, &status, 0) < 0 || !WIFEXITED(status)) return 1;
+    return WEXITSTATUS(status);
+#endif
 }
 
 /**
@@ -178,8 +207,10 @@ static void demo_peer_copy(int device_count)
     cudaSetDevice(0);
 }
 
-int main(void)
+int main(int argc, char** argv)
 {
+    if (argc == 4 && strcmp(argv[1], "--consumer") == 0)
+        return run_consumer(argv[2], argv[3]);
     printf("\n=============================================================\n");
     printf("     Day 33: CUDA IPC - 进程间共享 GPU 显存                 \n");
     printf("=============================================================\n\n");
@@ -195,7 +226,7 @@ int main(void)
     printf("\n[主机] 共享数组元素: %d 个 (%.2f MB)\n", n, bytes / (1024.0 * 1024.0));
 
     // ============================================================
-    // 演示 1：IPC 共享显存的完整流程（单进程模拟）
+    // 演示 1：生产者和消费者进程共享显存。
     // ============================================================
     printf("\n-------------------------------------------------------------\n");
     printf("[演示 1] IPC 共享显存 (Get/Open/Close MemHandle)\n");
@@ -216,21 +247,25 @@ int main(void)
     printf("  [生产者] 已通过 cudaIpcGetMemHandle 导出句柄:\n");
     print_ipc_handle(mem_handle, 8);
 
-    // ==== 此处模拟句柄通过 socket / 共享内存 传递给另一个进程 ====
-    // 真实场景：另一个进程收到这段字节后，反序列化成 cudaIpcMemHandle_t
-    printf("  [传递] 句柄经由 IPC 通道（socket/共享内存）传给消费者进程...\n");
-
-    // ---- 消费者：打开 IPC 句柄，得到本进程可用的设备指针 ----
-    float* d_consumer = nullptr;
-    CUDA_SAFE_CALL(cudaIpcOpenMemHandle(
-        (void**)&d_consumer, mem_handle, cudaIpcMemLazyEnablePeerAccess));
-    printf("  [消费者] 已通过 cudaIpcOpenMemHandle 映射到设备指针 %p\n", (void*)d_consumer);
-    printf("  [消费者] 注意：该指针与生产者指向【同一块物理显存】\n");
-
-    // ---- 消费者：对共享显存做原地变换（*2）----
-    consumer_kernel<<<grid, BLOCK_SIZE>>>(d_consumer, n);
-    CHECK_KERNEL_ERROR();
-    CUDA_SAFE_CALL(cudaDeviceSynchronize());
+    // 创建可跨进程等待的事件，子进程在打开内存后等待生产者数据就绪。
+    cudaEvent_t event;
+    CUDA_SAFE_CALL(cudaEventCreateWithFlags(&event, cudaEventInterprocess | cudaEventDisableTiming));
+    CUDA_SAFE_CALL(cudaEventRecord(event, 0));
+    cudaIpcEventHandle_t event_handle;
+    CUDA_SAFE_CALL(cudaIpcGetEventHandle(&event_handle, event));
+    char memory_arg[sizeof(mem_handle) * 2 + 1];
+    char event_arg[sizeof(event_handle) * 2 + 1];
+    encode_handle(&mem_handle, sizeof(mem_handle), memory_arg);
+    encode_handle(&event_handle, sizeof(event_handle), event_arg);
+    printf("  [传递] 向独立消费者进程传递内存和事件句柄。\n");
+    int child_status = launch_consumer(argv[0], memory_arg, event_arg);
+    if (child_status != 0) {
+        fprintf(stderr, "[错误] 消费者进程失败，退出码 %d。\n", child_status);
+        cudaEventDestroy(event);
+        cudaFree(d_producer);
+        return 1;
+    }
+    CUDA_SAFE_CALL(cudaEventDestroy(event));
 
     // ---- 校验：从生产者指针读回，验证消费者的修改可见 ----
     float* h_result = (float*)malloc(bytes);
@@ -253,9 +288,7 @@ int main(void)
     int is_ok = (mismatch == 0);
     printf("  [校验] 消费者写入对生产者可见: %s\n", is_ok ? "通过 " : "失败 ");
 
-    // ---- 消费者：关闭 IPC 句柄 ----
-    CUDA_SAFE_CALL(cudaIpcCloseMemHandle(d_consumer));
-    printf("  [消费者] 已通过 cudaIpcCloseMemHandle 关闭共享内存映射\n");
+    printf("  [消费者] 子进程已关闭共享内存映射和 IPC 事件。\n");
 
     // ============================================================
     // 演示 2：多 GPU P2P 拷贝
@@ -265,7 +298,7 @@ int main(void)
     // ============================================================
     // 演示 3：IPC 事件同步
     // ============================================================
-    demo_ipc_event();
+    printf("[演示 3] 消费者已通过 IPC 事件等待生产者数据。\n");
 
     // ============================================================
     // 总结
@@ -293,5 +326,5 @@ int main(void)
     free(h_result);
 
     printf("[主机] 程序正常退出。\n\n");
-    return 0;
+    return is_ok ? 0 : 1;
 }

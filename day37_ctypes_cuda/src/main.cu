@@ -74,7 +74,8 @@ static int cuda_check(cudaError_t err, const char* msg)
 {
     if (err != cudaSuccess)
     {
-        fprintf(stderr, "[CUDA 错误] %s : %s\n", msg, cudaGetErrorString(err));
+        // 输出：[CUDA 错误] 错误操作 : CUDA 错误信息。
+        fprintf(stderr, "[CUDA \351\224\231\350\257\257] %s : %s\n", msg, cudaGetErrorString(err));
         fflush(stderr);
         return -1;
     }
@@ -163,7 +164,8 @@ EXPORT_API int vector_add_cuda(const float* a, const float* b, float* out, int n
 {
     if (a == NULL || b == NULL || out == NULL || n <= 0)
     {
-        fprintf(stderr, "[参数错误] vector_add_cuda: 空指针或 n<=0\n");
+        // 输出：[参数错误] vector_add_cuda: 空指针或 n<=0。
+        fprintf(stderr, "[\345\217\202\346\225\260\351\224\231\350\257\257] vector_add_cuda: \347\251\272\346\214\207\351\222\210\346\210\226 n<=0\n");
         return -1;
     }
 
@@ -186,8 +188,9 @@ EXPORT_API int vector_add_cuda(const float* a, const float* b, float* out, int n
     {
         int grid = (n + THREADS_PER_BLOCK - 1) / THREADS_PER_BLOCK;
         vector_add_kernel<<<grid, THREADS_PER_BLOCK>>>(d_a, d_b, d_out, n);
-        if (cuda_check(cudaGetLastError(), "启动 vector_add_kernel")) goto cleanup;
-        if (cuda_check(cudaDeviceSynchronize(), "同步 vector_add_kernel")) goto cleanup;
+        // 分别检查启动和同步 vector_add_kernel 的错误。
+        if (cuda_check(cudaGetLastError(), "\345\220\257\345\212\250 vector_add_kernel")) goto cleanup;
+        if (cuda_check(cudaDeviceSynchronize(), "\345\220\214\346\255\245 vector_add_kernel")) goto cleanup;
     }
 
     // 第 4 步：设备 -> 主机 (D2H)
@@ -215,7 +218,8 @@ EXPORT_API int matmul_cuda(const float* a, const float* b, float* c, int width)
 {
     if (a == NULL || b == NULL || c == NULL || width <= 0)
     {
-        fprintf(stderr, "[参数错误] matmul_cuda: 空指针或 width<=0\n");
+        // 输出：[参数错误] matmul_cuda: 空指针或 width<=0。
+        fprintf(stderr, "[\345\217\202\346\225\260\351\224\231\350\257\257] matmul_cuda: \347\251\272\346\214\207\351\222\210\346\210\226 width<=0\n");
         return -1;
     }
 
@@ -239,8 +243,9 @@ EXPORT_API int matmul_cuda(const float* a, const float* b, float* c, int width)
         dim3 grid((width + TILE_DIM - 1) / TILE_DIM,
                   (width + TILE_DIM - 1) / TILE_DIM);
         matmul_kernel<<<grid, block>>>(d_a, d_b, d_c, width);
-        if (cuda_check(cudaGetLastError(), "启动 matmul_kernel")) goto cleanup;
-        if (cuda_check(cudaDeviceSynchronize(), "同步 matmul_kernel")) goto cleanup;
+        // 分别检查启动和同步 matmul_kernel 的错误。
+        if (cuda_check(cudaGetLastError(), "\345\220\257\345\212\250 matmul_kernel")) goto cleanup;
+        if (cuda_check(cudaDeviceSynchronize(), "\345\220\214\346\255\245 matmul_kernel")) goto cleanup;
     }
 
     if (cuda_check(cudaMemcpy(c, d_c, bytes, cudaMemcpyDeviceToHost), "D2H c")) goto cleanup;
@@ -265,6 +270,7 @@ cleanup:
  *          内存所有权始终归调用方，最安全也最易被 ctypes 使用。
  *          使用 snprintf 严格限制写入长度，杜绝缓冲区溢出。
  */
+// 中文字符串使用 UTF-8 字节转义，避免 NVCC 前端受 Windows 代码页影响。
 EXPORT_API int get_device_info(char* buffer, int buffer_size)
 {
     if (buffer == NULL || buffer_size <= 0)
@@ -275,13 +281,15 @@ EXPORT_API int get_device_info(char* buffer, int buffer_size)
     int device_count = 0;
     if (cuda_check(cudaGetDeviceCount(&device_count), "cudaGetDeviceCount"))
     {
-        snprintf(buffer, buffer_size, "无法获取 CUDA 设备数量");
+        // 返回说明：无法获取 CUDA 设备数量。
+        snprintf(buffer, buffer_size, "\346\227\240\346\263\225\350\216\267\345\217\226 CUDA \350\256\276\345\244\207\346\225\260\351\207\217");
         return -1;
     }
 
     if (device_count == 0)
     {
-        snprintf(buffer, buffer_size, "系统中未检测到 NVIDIA GPU 设备");
+        // 返回说明：系统中未检测到 NVIDIA GPU 设备。
+        snprintf(buffer, buffer_size, "\347\263\273\347\273\237\344\270\255\346\234\252\346\243\200\346\265\213\345\210\260 NVIDIA GPU \350\256\276\345\244\207");
         return -1;
     }
 
@@ -291,13 +299,14 @@ EXPORT_API int get_device_info(char* buffer, int buffer_size)
     cudaDeviceProp prop;
     if (cuda_check(cudaGetDeviceProperties(&prop, dev), "cudaGetDeviceProperties"))
     {
-        snprintf(buffer, buffer_size, "查询设备属性失败");
+        // 返回说明：查询设备属性失败。
+        snprintf(buffer, buffer_size, "\346\237\245\350\257\242\350\256\276\345\244\207\345\261\236\346\200\247\345\244\261\350\264\245");
         return -1;
     }
 
-    // 把关键信息格式化进缓冲区（snprintf 保证不会溢出）
+    // 格式：设备名称、计算能力、显存、SM 数、Warp 大小；snprintf 防止溢出。
     snprintf(buffer, buffer_size,
-             "设备名称=%s | 计算能力=%d.%d | 显存=%.2f GB | SM数=%d | Warp大小=%d",
+             "\350\256\276\345\244\207\345\220\215\347\247\260=%s | \350\256\241\347\256\227\350\203\275\345\212\233=%d.%d | \346\230\276\345\255\230=%.2f GB | SM\346\225\260=%d | Warp\345\244\247\345\260\217=%d",
              prop.name, prop.major, prop.minor,
              prop.totalGlobalMem / (1024.0 * 1024.0 * 1024.0),
              prop.multiProcessorCount, prop.warpSize);

@@ -1,4 +1,4 @@
-﻿/******************************************************************************
+/******************************************************************************
  * @file    main.cu
  * @brief   Day 36: pybind11 CUDA 封装调用
  * @details 本项目演示如何使用 pybind11 将 CUDA Kernel 编译为一个
@@ -63,7 +63,7 @@ static inline void cuda_check(cudaError_t err, const char* msg)
     if (err != cudaSuccess)
     {
         // 拼接错误信息，抛出异常交给 pybind11 转成 Python 异常
-        std::string full = std::string("[CUDA 错误] ") + msg +
+        std::string full = std::string(u8"[CUDA \u9519\u8bef] ") + msg +
                            " : " + cudaGetErrorString(err);
         throw std::runtime_error(full);
     }
@@ -185,9 +185,9 @@ py::array_t<float> vector_add(py::array_t<float> a, py::array_t<float> b)
 
     // 校验：两个输入必须一维且长度一致
     if (buf_a.ndim != 1 || buf_b.ndim != 1)
-        throw std::runtime_error("[输入错误] vector_add 需要一维数组");
+        throw std::runtime_error(u8"[\u8f93\u5165\u9519\u8bef] vector_add \u9700\u8981\u4e00\u7ef4\u6570\u7ec4");
     if (buf_a.size != buf_b.size)
-        throw std::runtime_error("[输入错误] 两个向量长度必须相同");
+        throw std::runtime_error(u8"[\u8f93\u5165\u9519\u8bef] \u4e24\u4e2a\u5411\u91cf\u957f\u5ea6\u5fc5\u987b\u76f8\u540c");
 
     int n = static_cast<int>(buf_a.size);
     size_t bytes = static_cast<size_t>(n) * sizeof(float);
@@ -248,7 +248,7 @@ py::array_t<float> matmul(py::array_t<float> a, py::array_t<float> b, int width)
         static_cast<size_t>(buf_b.size) != expected)
     {
         throw std::runtime_error(
-            "[输入错误] matmul 要求 A、B 元素数均为 width*width");
+            u8"[\u8f93\u5165\u9519\u8bef] matmul \u8981\u6c42 A\u3001B \u5143\u7d20\u6570\u5747\u4e3a width*width");
     }
 
     size_t bytes = expected * sizeof(float);
@@ -295,11 +295,11 @@ std::string device_name()
 {
     int count = 0;
     if (cudaGetDeviceCount(&count) != cudaSuccess || count == 0)
-        return std::string("未检测到 CUDA 设备");
+        return std::string(u8"\u672a\u68c0\u6d4b\u5230 CUDA \u8bbe\u5907");
 
     cudaDeviceProp prop;
     if (cudaGetDeviceProperties(&prop, 0) != cudaSuccess)
-        return std::string("无法查询设备属性");
+        return std::string(u8"\u65e0\u6cd5\u67e5\u8be2\u8bbe\u5907\u5c5e\u6027");
 
     return std::string(prop.name);
 }
@@ -314,19 +314,19 @@ std::string device_name()
 PYBIND11_MODULE(cuda_pybind, m)
 {
     // 模块级文档字符串（Python 中 help(cuda_pybind) 可见）
-    m.doc() = "Day 36: 使用 pybind11 封装的 CUDA 计算模块";
+    m.doc() = u8"Day 36: \u4f7f\u7528 pybind11 \u5c01\u88c5\u7684 CUDA \u8ba1\u7b97\u6a21\u5757";
 
-    // 导出函数：m.def("Python中的名字", 函数指针, "文档", 参数名...)
+    // 导出函数：m.def(u8"Python\u4e2d\u7684\u540d\u5b57", 函数指针, u8"\u6587\u6863", 参数名...)
     m.def("vector_add", &vector_add,
-          "GPU 向量加法：返回 a + b（NumPy float32 一维数组）",
+          u8"GPU \u5411\u91cf\u52a0\u6cd5\uff1a\u8fd4\u56de a + b\uff08NumPy float32 \u4e00\u7ef4\u6570\u7ec4\uff09",
           py::arg("a"), py::arg("b"));
 
     m.def("matmul", &matmul,
-          "GPU Tiled 矩阵乘法：返回展平的 C = A x B（长度 width*width）",
+          u8"GPU Tiled \u77e9\u9635\u4e58\u6cd5\uff1a\u8fd4\u56de\u5c55\u5e73\u7684 C = A x B\uff08\u957f\u5ea6 width*width\uff09",
           py::arg("a"), py::arg("b"), py::arg("width"));
 
     m.def("device_name", &device_name,
-          "返回当前 CUDA 设备名称");
+          u8"\u8fd4\u56de\u5f53\u524d CUDA \u8bbe\u5907\u540d\u79f0");
 
     // 也可以导出常量属性
     m.attr("__version__") = "1.0.0";

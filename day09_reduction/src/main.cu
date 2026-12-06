@@ -67,15 +67,11 @@ __global__ void reduce_shared_kernel(const float* d_in, float* d_out, int n)
     int tid = blockIdx.x * blockDim.x + threadIdx.x;
     int local_tid = threadIdx.x;
 
-    // 将全局内存数据加载到共享内存
-    if (tid < n)
-    {
-        sdata[local_tid] = d_in[tid];
-    }
-    else
-    {
-        sdata[local_tid] = 0.0f;
-    }
+    // 网格步长遍历全部输入，确保最后一轮也处理超过一个 Block 的部分和。
+    float sum = 0.0f;
+    for (int i = tid; i < n; i += gridDim.x * blockDim.x)
+        sum += d_in[i];
+    sdata[local_tid] = sum;
     __syncthreads();
 
     // 树形归约：每一步将距离为 stride 的元素相加
@@ -106,8 +102,10 @@ __global__ void reduce_warp_shuffle_kernel(const float* d_in, float* d_out, int 
     int lane = threadIdx.x % 32;  // Warp 内线程编号
     int warp_id = threadIdx.x / 32;
 
-    // 每个线程读取一个元素
-    float val = (tid < n) ? d_in[tid] : 0.0f;
+    // 网格步长遍历全部输入，确保最后一轮覆盖所有 Block 的部分和。
+    float val = 0.0f;
+    for (int i = tid; i < n; i += gridDim.x * blockDim.x)
+        val += d_in[i];
 
     // Warp 内归约使用 shuffle 指令
     for (int offset = 16; offset > 0; offset /= 2)
@@ -138,9 +136,10 @@ __global__ void reduce_warp_shuffle_kernel(const float* d_in, float* d_out, int 
     }
 }
 
-float reduce_cpu(const float* h_in, int n)
+double reduce_cpu(const float* h_in, int n)
 {
-    float sum = 0.0f;
+    // 使用双精度累计，减少大量单精度元素相加造成的参考误差。
+    double sum = 0.0;
     for (int i = 0; i < n; i++) sum += h_in[i];
     return sum;
 }
@@ -174,7 +173,7 @@ int main(void)
     GpuTimer timer_cpu;
     gpu_timer_init(&timer_cpu);
     gpu_timer_start(&timer_cpu);
-    float cpu_sum = reduce_cpu(h_in, ARRAY_SIZE);
+    double cpu_sum = reduce_cpu(h_in, ARRAY_SIZE);
     gpu_timer_stop(&timer_cpu);
     gpu_timer_print(&timer_cpu, "CPU 归约 ");
     printf("  CPU 结果: %.6f\n", cpu_sum);
@@ -191,7 +190,7 @@ int main(void)
     gpu_timer_print(&timer_atomic, "原子操作归约 ");
     float atomic_sum = 0.0f;
     CUDA_SAFE_CALL(cudaMemcpy(&atomic_sum, d_out, sizeof(float), cudaMemcpyDeviceToHost));
-    printf("  GPU 结果: %.6f (误差: %.6e)\n", atomic_sum, fabsf(atomic_sum - cpu_sum));
+    printf("  GPU 结果: %.6f (误差: %.6e)\n", atomic_sum, fabs(atomic_sum - cpu_sum));
 
     // 共享内存归约
     printf("\n[主机] GPU 共享内存归约 ...\n");
@@ -206,7 +205,7 @@ int main(void)
     gpu_timer_print(&timer_shared, "共享内存归约 ");
     float shared_sum = 0.0f;
     CUDA_SAFE_CALL(cudaMemcpy(&shared_sum, d_out, sizeof(float), cudaMemcpyDeviceToHost));
-    printf("  GPU 结果: %.6f (误差: %.6e)\n", shared_sum, fabsf(shared_sum - cpu_sum));
+    printf("  GPU 结果: %.6f (误差: %.6e)\n", shared_sum, fabs(shared_sum - cpu_sum));
 
     // Warp Shuffle 归约
     printf("\n[主机] GPU Warp Shuffle 归约 ...\n");
@@ -220,7 +219,7 @@ int main(void)
     gpu_timer_print(&timer_shuffle, "Warp Shuffle 归约 ");
     float shuffle_sum = 0.0f;
     CUDA_SAFE_CALL(cudaMemcpy(&shuffle_sum, d_out, sizeof(float), cudaMemcpyDeviceToHost));
-    printf("  GPU 结果: %.6f (误差: %.6e)\n", shuffle_sum, fabsf(shuffle_sum - cpu_sum));
+    printf("  GPU 结果: %.6f (误差: %.6e)\n", shuffle_sum, fabs(shuffle_sum - cpu_sum));
 
     printf("\n=============================================================\n");
     printf("                        知识点总结                            \n");
@@ -231,7 +230,13 @@ int main(void)
     printf("  4. 树形归约: 复杂度从 O(N) 降到 O(log N)\n");
     printf("=============================================================\n\n");
 
+    // 浮点累加顺序不同会带来舍入误差，以相对误差判断结果。
+    const double tolerance = fabs(cpu_sum) * 1e-4;
+    int valid = fabs(atomic_sum - cpu_sum) <= tolerance &&
+                fabs(shared_sum - cpu_sum) <= tolerance &&
+                fabs(shuffle_sum - cpu_sum) <= tolerance;
+    printf("  结果验证: %s\n", valid ? "通过" : "失败");
     cudaFree(d_in); cudaFree(d_out); cudaFree(d_block_sums);
     free(h_in);
-    return 0;
+    return valid ? 0 : 1;
 }
