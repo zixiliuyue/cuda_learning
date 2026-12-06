@@ -1,177 +1,128 @@
-# CUDA 40天学习项目 — 从入门到实战
+# CUDA & AI Infra 工程知识库 — 全仓总览
 
-> **目标硬件**: NVIDIA RTX 5060 Ti 16GB (Blackwell架构, Compute Capability 12.x, sm_120)
-> **支持平台**: Windows 11 + WSL2 / macOS (通过 Python 版本或 Google Colab)
-> **CUDA版本**: CUDA 12.8 ~ 13.x（已在 CUDA 13.1 实测全部编译通过）
-> **适合人群**: 有一定C/C++基础，希望系统学习GPU并行计算的开发者
+> **目标硬件**：NVIDIA RTX 5060 Ti 16GB（Blackwell 架构，Compute Capability 12.x，`sm_120`）  
+> **CUDA 环境**：CUDA 12.8 ~ 13.x（已在 CUDA 13.1 + Visual Studio 2022 实测编译通过）  
+> **支持平台**：Windows 11（NMake / CMake / VS 2022）· WSL2 / Linux · macOS（Python / Colab）  
+> **可视化文档门户**：直接双击打开 **[docs/index.html](docs/index.html)**（离线免构建、零跨域，内置「暖纸精密 / 极简工作台 / 深蓝蓝图」三套可切换主题、94 天检索与进度追踪）
 
 ---
 
-## 编译验收状态
+## 仓库四大核心板块
 
-全部 **40 天项目**已在 **CUDA 13.1 + Visual Studio 2022 + RTX 5060 Ti (sm_120)** 环境下
-**实测编译通过**。新增的基础 Kernel 库和 NCCL 项目均编译通过。
-你可以用内置脚本一键复现验证：
+| 板块 | 目录 | 核心内容与规模 | 入口 |
+| :--- | :--- | :--- | :--- |
+| **1. CUDA & AI Infra 94 天体系** | `day01_*` ~ `day94_*` | **14 个阶段 / 94 天**：Day 1–40 通用 CUDA（40 天 `.cu` + `.py` 双版）、Day 41–90 AI Infra 五大专精阶段、Day 91–94 现代硬件指令与原生 PagedAttention（4 天双版） | [基础大纲](docs/guides/CURRICULUM_01_40.md) · [进阶大纲](docs/guides/CURRICULUM_41_94.md) |
+| **2. QingTian 算力调度平台** | `QingTian/` | Go 1.26 + Vue 3 / Arco Design 生产级多 GPU 调度平台：**4 个服务入口**（`apiserver`/`scheduler`/`agent`/`operator`）、**23 个内部模块**、**12 个前端视图**，支持 K8s/Volcano、DAG 工作流、防超卖账本、OIDC SSO 与计量 | [QingTian/README.md](QingTian/README.md) |
+| **3. Speed-Demon 性能三部曲** | `Speed-Demon*` | **CUDA / Python / Go** 三套系统化性能优化指南（共 200+ 文件），覆盖核心原理、Benchmark、反模式警报库、排障决策树与面试真题 | [CUDA](Speed-Demon-Cuda/README.md) · [Python](Speed-Demon-Python/README.md) · [Go](Speed-Demon/README.md) |
+| **4. 工程工具箱与合规基建** | `common/` · `tests/` · `docs/` | 4 个高频 Header-only CUDA 融合算子、38 个 pytest 用例、并发编译验收脚本、`docs/` 收口文档与 GitHub Actions 安全/构建 CI | [docs/index.html](docs/index.html) · [CI 配置](.github/workflows/ci.yml) |
+
+---
+
+## 仓库目录结构
+
+```text
+cuda_learning/
+├── docs/                              # 统一文档中心与可视化门户
+│   ├── index.html                     # 本地双击即可打开的全仓交互门户（三套主题可切换）
+│   ├── data/catalog.js                # 自动扫描生成的全仓元数据（由 scripts/sync_docs_catalog.py 维护）
+│   ├── assets/                        # 离线字体、Mermaid、样式与交互逻辑
+│   ├── guides/                        # 收口指南：94 天大纲 / 14 阶段自检 / 速查表 / 22 条踩坑指南
+│   └── compliance/                    # 依赖清单（DEPENDENCIES.md）与开源合规报告（COMPLIANCE_REPORT.md）
+├── common/                            # 公共头文件（cuda_utils/timer/math/platform）+ 4 个融合 Kernel
+├── day01_hello_cuda/ ... day94_paged_attention_cuda/   # 94 个独立可运行每日项目（全配 NMake/CMake）
+├── QingTian/                          # 擎天 GPU 算力调度平台（Go 后端 + Agent + Operator + Vue3 前端）
+├── Speed-Demon-Cuda/                  # CUDA 性能优化专题手册
+├── Speed-Demon-Python/                # Python 性能优化实战指南
+├── Speed-Demon/                       # Go 性能分析与调优全指南
+├── tests/                             # Python 单元测试（11 个测试文件，38 个用例）
+├── scripts/                           # 本地开发脚本 + sync_docs_catalog.py 文档同步防漂移脚本
+├── build_all.py                       # 一键并发编译验收脚本（自动按 nvcc 版本选架构）
+├── CMakeLists.txt                     # 根 CMake 配置（支持 CUDA 11/12/13 架构自适应）
+└── requirements.txt                   # Python 基础依赖
+```
+
+每个 `dayXX_*` 目录均为独立项目，包含 `README.md`、`CMakeLists.txt`、`build.bat` / `build_nmake.bat` / `build.sh`、`python/*.py`，其中 Day 01–40 与 Day 91–94 同时提供原生 CUDA C++ `src/main.cu`。
+
+---
+
+## 快速开始与验收命令
 
 ```powershell
-# CUDA C++ 编译验证（无需 CMake，自动定位 MSVC）
+# 1. 打开全仓可视化文档门户（本地浏览器直接预览）
+start docs\index.html
+
+# 2. 一键并发编译全部原生 CUDA C++ 目标（自动定位 MSVC 与 nvcc 版本架构）
 python build_all.py
 
-# Python 单元测试（含 Day 7/9/10 新增测试）
+# 3. 单独构建某一天（Windows NMake，无需切换 IDE）
+cd day91_tensor_core_wmma
+.\build_nmake.bat
+
+# 4. 运行全部 Python 单元测试（38 个用例，无 GPU 时自动跳过设备用例）
 python -m pytest tests/ -v
 
-# 新手踩坑指南
-code COMMON_PITFALLS.md
+# 5. 新增 Day 或模块后，自动同步刷新 docs/data/catalog.js（防文档漂移）
+python scripts/sync_docs_catalog.py
 
-# Python 语法全量检查
-python -c "import glob,os;[compile(open(f,encoding='utf-8').read(),f,'exec') or print(f'[OK] {os.path.basename(f)}') for f in glob.glob('day*/python/*.py')]"
+# 6. 验证 QingTian 平台后端编译与竞态测试
+cd QingTian
+go build ./...
+go test -race ./...
 ```
 
-> **CUDA 13 兼容性说明**：CUDA 13 相比 12.x 有两处破坏性变化，本项目已全部适配：
-> 1. **架构**：CUDA 13 移除了 `sm_50~sm_70`，最低支持 `sm_75`。CMake 已按 nvcc 版本自动选择架构。
-> 2. **API**：`cudaDeviceProp` 移除了 `memoryClockRate`、`memoryBusWidth`、
->    `singleToDoublePrecisionPerfRatio` 字段，代码改用 `cudaDeviceGetAttribute()` 查询（跨版本兼容）。
+> **CUDA 13 兼容性说明**：本项目已完整适配 CUDA 13 破坏性变更——自动淘汰 `sm_50~sm_70`（CUDA 13+ 起默认从 `sm_75` 起并包含 Blackwell `sm_120`），并将已移除的 `cudaDeviceProp` 旧字段统一替换为跨版本的 `cudaDeviceGetAttribute()` 查询。
 
 ---
 
-## 项目结构
+## CUDA & AI Infra 94 天完整路线（14 阶段）
 
-```
-cuda_40days/
-├── .vscode/                 # VS Code 调试/编译配置（launch.json, tasks.json）
-├── common/                  # 公共工具库 + 高频基础Kernel（softmax/layernorm/gelu/dropout）
-├── tests/                   # Python 单元测试（pytest, 28 个用例）
-├── day01_hello_cuda/        # Day 1: 环境搭建与第一个CUDA程序
-├── ...
-├── day40_pytorch_cuda_extension/  # Day 40: PyTorch CUDA Extension 完整实战
-├── COMMON_PITFALLS.md       # 新手常见踩坑文档
-├── build_all.py             # 一键编译验证脚本
-├── requirements.txt         # Python 依赖清单
-├── .gitignore               # Git 忽略规则
-└── README.md                 # 本文件
-```
-
-每个 `dayXX` 目录都是一个**完全独立的小项目**，包含：
-- `README.md` — 当天学习内容的详细说明
-- `CMakeLists.txt` — 独立构建配置
-- `build.bat` / `build.sh` — 一键编译脚本
-- `src/main.cu` — C++/CUDA 源代码（带详细中文注释）
-- `python/*.py` — Python 版本（Numba/PyTorch，macOS友好）
+| 篇章 | 阶段 | 天数 | 核心主题 | 代码形态 |
+| :--- | :--- | :--- | :--- | :--- |
+| **第一篇：通用 CUDA** | 第 01 阶段 · 基础入门 | Day 01–05 | 执行模型、内存层次、错误处理、设备查询与基准 | CUDA C++ & Python |
+| | 第 02 阶段 · 内存优化 | Day 06–12 | 共享内存 Tiling、合并访问、占用率、归约、流、动态并行 | CUDA C++ & Python |
+| | 第 03 阶段 · 算法实战 | Day 13–20 | cuBLAS / cuFFT、图像滤波、排序、Scan、图 BFS、蒙特卡洛、调优 | CUDA C++ & Python |
+| | 第 04 阶段 · 框架集成 | Day 21–26 | PyTorch 扩展、Numba、OpenCV CUDA、TensorRT、多 GPU、AMP | CUDA C++ & Python |
+| | 第 05 阶段 · 综合项目 | Day 27–30 | N-Body、光线追踪、推理引擎雏形、阶段复盘 | CUDA C++ & Python |
+| | 第 06 阶段 · 进阶专题 | Day 31–35 | Flash Attention、cuSPARSE、CUDA IPC、内存池、Nsight 分析 | CUDA C++ & Python |
+| | 第 07 阶段 · Python 封装 | Day 36–38 | pybind11、ctypes、Cython 互操作工程化 | CUDA C++ & Python |
+| | 第 08 阶段 · 扩展实战 | Day 39–40 | NCCL AllReduce、PyTorch CUDA Extension 前反向求导 | CUDA C++ & Python |
+| **第二篇：AI Infra 专精** | 第 09 阶段 · 现代算子编程 | Day 41–47 | Triton GEMM、Autotune、Fused 算子、Triton FlashAttention | Python / Triton |
+| | 第 10 阶段 · LLM 推理优化 | Day 48–58 | Decoder、KV Cache、PagedAttention、动态批处理、投机解码、迷你引擎 | Python / PyTorch |
+| | 第 11 阶段 · 模型压缩部署 | Day 59–66 | PTQ / QAT、GPTQ / AWQ / SmoothQuant、剪枝蒸馏、TensorRT 深入 | Python / PyTorch |
+| | 第 12 阶段 · 分布式训练 | Day 67–80 | DDP / ZeRO / TP / PP / SP / MoE / 3D 并行 / Megatron / FSDP / Overlap | Python / PyTorch |
+| | 第 13 阶段 · 通信·存储·工程 | Day 81–90 | Ring AllReduce、NVLink/RDMA、CUTLASS、Checkpoint、GDS、排错与国产芯片 | Python / 工程实战 |
+| **第三篇：现代硬件补强** | 第 14 阶段 · 现代硬件与审阅 | Day 91–94 | Tensor Core (`wmma`+`cp.async`)、CUDA Graph、AI 审阅排错靶场、原生 PagedAttention | CUDA C++ & Python |
 
 ---
 
-## 快速开始
+## 文档导航中心（`docs/`）
 
-### Windows 11 (推荐)
-
-**前提条件**:
-- NVIDIA GPU（如 RTX 5060 Ti）
-- CUDA Toolkit 12.8+ ([下载](https://developer.nvidia.com/cuda-downloads))
-- Visual Studio 2022 Community
-- CMake 3.18+
-
-**一键编译运行 Day 1**:
-```powershell
-cd day01_hello_cuda
-.\build.bat
-.\build\Debug\hello_cuda.exe
-```
-
-**VS Code 一键调试**:
-> 打开项目后按 F5 即可编译并调试当前 .cu 文件。
-> 需要安装推荐扩展：C/C++ Extension Pack + Python。
-
-**全局构建所有项目**:
-```powershell
-python build_all.py
-```
-
-### macOS
-
-macOS 自 10.14 后不再原生支持 NVIDIA GPU。提供两种运行方式：
-
-**方式一: Python 版本（推荐）**
-```bash
-pip install -r requirements.txt
-cd day01_hello_cuda/python
-python hello_cuda.py
-```
-
-**方式二: Google Colab**
-每个 `python/` 目录中的脚本可直接在 Colab 中运行，获得免费 T4 GPU。
+- 🌐 **交互式全景门户**：[docs/index.html](docs/index.html)（支持 `Ctrl+K` 全局检索、按岗位路线过滤、学习进度本地勾选与 JSON 备份）
+- 📖 **完整学习大纲**：[Day 01–40 基础大纲](docs/guides/CURRICULUM_01_40.md) · [Day 41–94 进阶与补强大纲](docs/guides/CURRICULUM_41_94.md)
+- ✅ **阶段验收自检**：[14 阶段自检清单](docs/guides/STAGE_CHECKLISTS.md)
+- ⚡ **速查与排错**：[CUDA API 速查表](docs/guides/CHEATSHEET.md) · [常见踩坑指南（22 条）](docs/guides/COMMON_PITFALLS.md)
+- 🛡️ **合规与供应链**：[依赖与许可清单](docs/compliance/DEPENDENCIES.md) · [开源合规审计报告](docs/compliance/COMPLIANCE_REPORT.md)
 
 ---
 
-## 学习路线图
+## 公共工具与高频算子库（`common/`）
 
-| 阶段 | 天数 | 主题 |
-|------|------|------|
-| **第一阶段: 基础入门** | Day 1-5 | CUDA 核心概念与编程模型 |
-| **第二阶段: 内存优化** | Day 6-12 | 共享内存、合并访问、流、动态并行 |
-| **第三阶段: 算法实战** | Day 13-20 | cuBLAS/cuFFT、排序、Scan、图算法、蒙特卡洛 |
-| **第四阶段: 框架集成** | Day 21-26 | PyTorch/Numba/OpenCV/TensorRT/多GPU/AMP |
-| **第五阶段: 综合项目** | Day 27-30 | N-Body、光线追踪、推理引擎、综合总结 |
-| **第六阶段: 进阶专题** | Day 31-35 | Flash Attention、cuSPARSE、CUDA IPC、内存池、Nsight 分析 |
-| **第七阶段: Python 封装** | Day 36-38 | pybind11、ctypes、Cython 三种 CUDA Python 封装方式 |
-| **第八阶段: 扩展实战** | **Day 39-40** | **NCCL 多GPU通信、PyTorch CUDA Extension 完整实战** |
-| **第九阶段: 现代算子与推理补强** | **Day 91-94** | **Tensor Core (`wmma`+`cp.async`)、CUDA Graph、AI 代码排错靶场、PagedAttention 原生 CUDA Kernel** |
-
-> 📖 完整的每日目标、阶段承接关系与 40 天总目标见 [CUDA_40天学习大纲.md](CUDA_40天学习大纲.md)。
-> ✅ 每个阶段结束时用 [STAGE_CHECKLISTS.md](STAGE_CHECKLISTS.md) 自评是否可进入下一阶段。
-> 每个 `dayXX/README.md` 都包含「学习目标 / 核心概念 / 验收标准 / 动手挑战」，全部 40 天已补齐。
-> 🚀 想进一步走向 AI Infra（大模型训练/推理/部署）？见进阶扩展路线 [CUDA_进阶大纲_Day41-90.md](CUDA_进阶大纲_Day41-90.md)（Triton / LLM 推理 / 模型压缩 / 分布式训练 / 通信存储 + Day 91-94 现代硬件与 AI 审阅补强）。
+| 路径 | 功能 |
+| :--- | :--- |
+| `common/include/cuda_utils.h` | `CUDA_SAFE_CALL` / `CHECK_KERNEL_ERROR` 与 CUDA 12/13 兼容设备查询 |
+| `common/include/timer.h` | 基于 CUDA Event 的高精度 GPU 计时器 |
+| `common/include/math_utils.h` | 数据初始化、参考对比与浮点误差检查 |
+| `common/include/platform.h` | Windows / Linux / macOS 跨平台检测宏 |
+| `common/cuda_kernels/softmax_kernel.cuh` | Header-only Warp 规约 Softmax 前向算子 |
+| `common/cuda_kernels/layer_norm_kernel.cuh` | Header-only Layer Normalization 算子 |
+| `common/cuda_kernels/gelu_kernel.cuh` | GELU 激活函数（精确版 + 近似版） |
+| `common/cuda_kernels/dropout_kernel.cuh` | cuRAND 掩码 Dropout 算子 |
 
 ---
 
-## 公共工具库 (`common/`)
+## 持续集成（CI）
 
-| 目录/文件 | 功能 |
-|-----------|------|
-| `include/cuda_utils.h` | CUDA 错误检查宏 (`CUDA_SAFE_CALL`)、设备信息查询 |
-| `include/timer.h` | 基于 CUDA Event 的高精度 GPU 计时器 |
-| `include/math_utils.h` | 数组初始化、结果验证、浮点比较 |
-| `include/platform.h` | 跨平台检测宏 (Windows/macOS/Linux) |
-| `cuda_kernels/softmax_kernel.cuh` | 高频基础 Kernel：Softmax 前向（warp-level 规约） |
-| `cuda_kernels/layer_norm_kernel.cuh` | 高频基础 Kernel：Layer Normalization |
-| `cuda_kernels/gelu_kernel.cuh` | 高频基础 Kernel：GELU 激活函数（精确版 + 近似版） |
-| `cuda_kernels/dropout_kernel.cuh` | 高频基础 Kernel：Dropout（cuRAND 掩码） |
-
----
-
-## 常见问题
-
-**Q: macOS 上没有 NVIDIA GPU，能学习 CUDA 吗？**
-A: 可以！全部 40 天项目均提供 Python 版本（Numba/PyTorch/CuPy），语法与 CUDA C++ 高度对应。也可以通过 Google Colab 免费使用 T4 GPU。
-
-**Q: 没有 RTX 5060 Ti 怎么办？**
-A: 项目支持所有 Compute Capability 5.0+ 的 NVIDIA GPU（GTX 900 系列及以上）。代码会自动适配你的 GPU。
-
-**Q: 编译报错 "nvcc not found"？**
-A: 确保 CUDA Toolkit 已安装，且 `nvcc` 在系统 PATH 中。Windows 安装后可能需要重启终端。
-
-**Q: 如何运行单元测试？**
-A: `pip install pytest numba numpy` 然后 `python -m pytest tests/ -v`。无 GPU 时测试自动跳过。
-
-**Q: 新手常踩哪些坑？**
-A: 参考 `COMMON_PITFALLS.md`，涵盖编译、运行时、性能、调试、PyTorch 扩展五大类共 21 个常见问题及解决方案。
-
-**Q: NCCL 在 Windows 上能用吗？**
-A: NCCL 官方仅支持 Linux。Windows 上 Day 39 会编译为 CPU 模拟版本。如需真实多 GPU 通信，请使用 WSL2 或 Linux 系统。
-
----
-
-## 参考资源
-
-- [NVIDIA CUDA C++ Programming Guide](https://docs.nvidia.com/cuda/cuda-c-programming-guide/)
-- [CUDA by Example](https://developer.nvidia.com/cuda-example-introduction-general-purpose-gpu-programming)
-- [NVIDIA CUDA Samples](https://github.com/NVIDIA/cuda-samples)
-- [FlashAttention: Fast and Memory-Efficient Exact Attention](https://arxiv.org/abs/2205.14135)
-- [Nsight Compute Documentation](https://docs.nvidia.com/nsight-compute/)
-- [pybind11 Documentation](https://pybind11.readthedocs.io/)
-- [Cython Documentation](https://cython.readthedocs.io/)
-- [NCCL Documentation](https://docs.nvidia.com/deeplearning/nccl/)
-- [PyTorch CUDA Extension](https://pytorch.org/tutorials/advanced/cpp_extension.html)
-
----
-
-*Generated for CUDA 40-Day Learning Project*
+仓库 [.github/workflows/ci.yml](.github/workflows/ci.yml) 在每次 `push` / `pull_request` 时自动运行：
+1. **敏感信息扫描**：`QingTian/scripts/check-secrets.sh --all` + Gitleaks 全历史密钥检测。
+2. **QingTian 后端校验**：Go 1.26 `go mod verify`、`go vet`、`go build`、`go test -race ./...`、`govulncheck` CVE 漏洞扫描。
+3. **QingTian 前端校验**：Node 20 `npm ci`、`npm audit` 与 `npm run build`。

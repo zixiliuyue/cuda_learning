@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CUDA &amp; AI Infra 工程知识库 — 全仓文档门户</title>
+  <link rel="stylesheet" href="./assets/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar" aria-label="主导航">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
+            <rect x="2.5" y="2.5" width="23" height="23" rx="5" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M8 9h5v10H8zM15 9h5v4h-5zM15 15h5v4h-5z" fill="currentColor" opacity="0.9"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">CUDA &amp; AI Infra</div>
+          <div class="brand-sub">MONOREPO PORTAL</div>
+        </div>
+        <button class="icon-btn mobile-only" id="closeSidebarBtn" type="button" aria-label="关闭导航">✕</button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-group-label">工作区 · WORKSPACE</div>
+        <button class="nav-item active" data-view="overview" type="button">
+          <span class="nav-ico" aria-hidden="true">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="2.5" width="6" height="6" rx="1.2"/><rect x="11.5" y="2.5" width="6" height="6" rx="1.2"/><rect x="2.5" y="11.5" width="6" height="6" rx="1.2"/><rect x="11.5" y="11.5" width="6" height="6" rx="1.2"/></svg>
+          </span>
+          <span class="nav-label">全景总览</span>
+          <span class="nav-code">01</span>
+        </button>
+        <button class="nav-item" data-view="curriculum" type="button">
+          <span class="nav-ico" aria-hidden="true">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 5.5h14M3 10h14M3 14.5h9"/><circle cx="15.5" cy="14.5" r="2"/></svg>
+          </span>
+          <span class="nav-label">CUDA 94 天课程</span>
+          <span class="nav-badge" id="navDaysBadge">94</span>
+        </button>
+        <button class="nav-item" data-view="qingtian" type="button">
+          <span class="nav-ico" aria-hidden="true">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="3" width="15" height="5" rx="1.2"/><rect x="2.5" y="12" width="15" height="5" rx="1.2"/><path d="M6 8v4M14 8v4"/></svg>
+          </span>
+          <span class="nav-label">QingTian 算力平台</span>
+          <span class="nav-badge" id="navQtBadge">23</span>
+        </button>
+        <button class="nav-item" data-view="speeddemon" type="button">
+          <span class="nav-ico" aria-hidden="true">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M11.5 2.5L4.5 11h5l-1 6.5 7-8.5h-5l1-6.5z" stroke-linejoin="round"/></svg>
+          </span>
+          <span class="nav-label">Speed-Demon 三部曲</span>
+          <span class="nav-badge">3</span>
+        </button>
+        <button class="nav-item" data-view="toolkit" type="button">
+          <span class="nav-ico" aria-hidden="true">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 4.5h12v11H4z"/><path d="M7 8h6M7 11.5h4"/></svg>
+          </span>
+          <span class="nav-label">工具箱与验收</span>
+          <span class="nav-badge" id="navToolkitBadge">22</span>
+        </button>
+
+        <div class="nav-group-label" style="margin-top:18px;">本地文档 · GUIDES</div>
+        <div class="sidebar-links" id="sidebarGuides"></div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="progress-card">
+          <div class="progress-head">
+            <span>学习进度</span>
+            <span class="mono" id="sidebarProgressText">0 / 94</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="sidebarProgressFill" style="width:0%"></div>
+          </div>
+          <div class="progress-actions">
+            <button class="tiny-btn" id="exportProgressBtn" type="button" title="导出本地勾选进度 JSON">导出进度</button>
+            <button class="tiny-btn" id="importProgressBtn" type="button" title="导入 JSON 进度文件">导入</button>
+            <input type="file" id="importProgressInput" accept=".json" hidden>
+          </div>
+        </div>
+        <div class="sync-hint mono" id="syncDateHint">SYNC · --</div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-only" id="openSidebarBtn" type="button" aria-label="打开导航">☰</button>
+          <div class="coord-pill mono" id="viewCoord">SEC 01 // OVERVIEW</div>
+        </div>
+
+        <div class="topbar-center">
+          <button class="cmd-trigger" id="openCmdBtn" type="button">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="9" r="5.5"/><path d="M13.5 13.5L17 17" stroke-linecap="round"/></svg>
+            <span>搜索 94 天课程、QingTian 模块、Speed-Demon、踩坑指南…</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+        </div>
+
+        <div class="topbar-right">
+          <div class="theme-switcher" role="group" aria-label="切换视觉主题">
+            <button class="theme-btn active" data-theme-set="paper" type="button" title="暖纸精密风（白天护眼）">
+              <span class="dot dot-paper"></span>暖纸精密
+            </button>
+            <button class="theme-btn" data-theme-set="bento" type="button" title="极简冷灰 Bento 工作台">
+              <span class="dot dot-bento"></span>极简工作台
+            </button>
+            <button class="theme-btn" data-theme-set="blueprint" type="button" title="深蓝芯片蓝图暗黑风">
+              <span class="dot dot-blueprint"></span>深蓝蓝图
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="content" id="viewContainer">
+        <!-- Rendered dynamically by app.js from window.REPO_CATALOG -->
+      </main>
+    </div>
+  </div>
+
+  <!-- Slide-over Detail Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="drawer" id="detailDrawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <div class="mono drawer-coord" id="drawerCoord">DAY 01</div>
+        <h2 class="drawer-title" id="drawerTitle">详情</h2>
+      </div>
+      <button class="icon-btn" id="closeDrawerBtn" type="button" aria-label="关闭详情">✕</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+    <div class="drawer-footer" id="drawerFooter"></div>
+  </aside>
+
+  <!-- Global Command Palette (Ctrl+K) -->
+  <div class="modal-backdrop" id="cmdBackdrop" hidden>
+    <div class="cmd-modal" role="dialog" aria-modal="true" aria-label="全局检索">
+      <div class="cmd-input-row">
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="9" r="5.5"/><path d="M13.5 13.5L17 17" stroke-linecap="round"/></svg>
+        <input id="cmdInput" type="text" placeholder="输入关键词：PagedAttention / Tensor Core / Volcano / GIL / bank conflict…" autocomplete="off">
+        <kbd>ESC</kbd>
+      </div>
+      <div class="cmd-results" id="cmdResults"></div>
+      <div class="cmd-foot mono">
+        <span>↑↓ 选择 · Enter 打开 · Esc 关闭</span>
+        <span id="cmdCount"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Local zero-CORS catalog & offline Mermaid -->
+  <script src="./data/catalog.js"></script>
+  <script src="./assets/js/mermaid.min.js"></script>
+  <script src="./assets/app.js"></script>
+</body>
+</html>

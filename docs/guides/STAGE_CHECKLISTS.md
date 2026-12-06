@@ -1,4 +1,4 @@
-# CUDA 40天学习项目 — 阶段自检 Checklist
+# CUDA & AI Infra 94天学习项目 — 阶段自检 Checklist
 
 > 每个阶段结束时用本清单自评。只有在能对每一条给出**肯定回答并能动手复现**时，才建议进入下一阶段。
 > 打勾方式：把 `[ ]` 改为 `[x]`。配合每天 README 的「验收标准」使用。
@@ -103,9 +103,9 @@
 
 ---
 
-# 进阶阶段（AI Infra 专精 · Day 41-90）
+# 进阶阶段（AI Infra 专精 · Day 41-94）
 
-> 以下阶段对应 [CUDA_进阶大纲_Day41-90.md](CUDA_进阶大纲_Day41-90.md)。已落地：第九、第十阶段。
+> 以下阶段对应 [CURRICULUM_41_94.md](CURRICULUM_41_94.md)。全部 94 天（第 1–14 阶段）均已落地可运行。
 
 ## 第九阶段：现代算子编程 — Triton (Day 41-47)
 
@@ -182,4 +182,15 @@
 
 ---
 
-*配合 CUDA 90 天课程使用（40 天基础 + 50 天 AI Infra 进阶）· 每阶段自评，稳扎稳打*
+## 第十四阶段：现代硬件指令、推理系统特性与 AI 审阅补强 (Day 91-94)
+
+- [ ] 我能用 `nvcuda::wmma` 编写 FP16/FP32 Tensor Core 矩阵乘，并理解 `cp.async` 2-stage 共享内存双缓冲流水线。
+- [ ] 我能用 `cudaStreamBeginCapture` / `cudaGraphLaunch` 捕获并重放多步小 Kernel，量化 LLM Decode 阶段 CPU 启动开销的消除效果。
+- [ ] 我能识别 AI 生成 CUDA 代码中的高频隐蔽 Bug（分支 `__syncthreads()` 死锁、写竞态、尾部越界、`float4` 未对齐），并熟练使用 `compute-sanitizer` 排查。
+- [ ] 我能把 Online Softmax 与 `block_tables` 分页物理块结合，写出原生 CUDA PagedAttention Decode Kernel 并与 CPU 参考实现校验。
+
+**通过标准**：能独立编译运行 Day 91–94 全部原生 `.cu` 算子，并掌握现代 Tensor Core / Graph / Sanitizer 工程实战闭环。
+
+---
+
+*配合 CUDA & AI Infra 94 天课程使用（40 天 CUDA 基础 + 50 天 AI Infra 进阶 + 4 天现代硬件与审阅补强）· 每阶段自评，稳扎稳打*

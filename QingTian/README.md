@@ -1,74 +1,87 @@
-# QingTian（擎天）算力调度平台
+# QingTian（擎天）GPU 算力调度平台
 
-一个面向多 GPU 节点集群的算力纳管、任务调度、资源隔离与可观测平台。
+一个面向多 GPU 节点集群的算力纳管、两阶段任务调度、资源防超卖、DAG 工作流编排、云原生 Operator 对接与可观测一体化平台。
 
-- 前端：Vue3 + Arco Design
-- 后端 & Agent：Go
-- 存储：MongoDB（元数据）+ Redis（缓存/队列/锁/心跳）
-- 消息队列：NSQ
-- 对象存储：MinIO
+- **前端控制台**：Vue 3.5 + Vite 5 + Pinia + Arco Design + Vue Flow + `vue-i18n`（中英国际化）
+- **后端 & Agent & Operator**：Go 1.26（`controller-runtime` + `volcano.sh/apis`）
+- **存储与消息**：MongoDB（元数据真相源）+ Redis（缓存/优先级队列/锁/心跳）+ NSQ（异步分发）+ MinIO（数据集/产物）
+- **安全与可观测**：JWT + RBAC + OIDC SSO + Prometheus Metrics + Distributed Tracing
 
-> 完整设计见 [plan.md](./plan.md)。
+> 设计演进与专项文档见 [plan.md](./plan.md) 及 [docs/](./docs/) 目录（含工作流调度设计、业务/前端优化执行文档等）。
+
+---
 
 ## 目录结构
 
-```
+```text
 QingTian/
-├── plan.md                  # 项目计划与设计文档
-├── go.mod                   # Go module: qingtian
-├── configs/                 # 各服务 YAML 配置示例
-├── cmd/                     # 可执行入口
-│   ├── apiserver/           # 控制面 API 服务
-│   ├── scheduler/           # 调度器服务
-│   └── agent/               # 节点 Agent
-├── internal/
-│   ├── config/              # 配置加载
-│   ├── logger/              # 结构化日志
-│   ├── domain/              # 领域模型 + 任务状态机
-│   ├── auth/                # JWT + RBAC
-│   ├── ledger/              # GPU 资源账本（防超卖）
-│   ├── scheduler/           # 两阶段调度算法（Filter + Score）
-│   ├── repository/          # 仓储接口 + 内存实现 + MongoDB 实现
-│   ├── cache/               # 缓存/队列/锁接口 + 内存实现 + Redis 实现
-│   ├── mq/                  # 消息队列接口 + 内存实现 + NSQ 实现
-│   ├── storage/             # 对象存储接口 + 内存实现 + MinIO 实现
-│   ├── service/             # 业务服务（user/node/task）
-│   ├── api/                 # HTTP handler / 路由 / 中间件
-│   ├── agent/               # Agent 各子模块
-│   └── bootstrap/           # 外部中间件连接装配
-├── pkg/                     # 通用工具（idgen / apperr / httpx）
-└── web/                     # Vue3 + Arco 前端控制台
+├── cmd/                       # 4 个可执行服务入口
+│   ├── apiserver/             # 控制面 REST API 与鉴权/SSO 服务
+│   ├── scheduler/             # 两阶段调度器（Filter + Score / 分片 / 周期调度）
+│   ├── agent/                 # GPU 节点数据面 Agent（心跳 / 执行 / 日志流 / Web Terminal）
+│   └── operator/              # Kubernetes Operator 控制器（CRD + Volcano 批调度对接）
+├── internal/                  # 23 个核心业务与基础设施包
+│   ├── api/ · auth/           # HTTP Handler、路由、JWT/RBAC、OIDC SSO
+│   ├── domain/ · service/     # 领域模型、任务状态机、用户/项目/节点/任务/工作流/计量服务
+│   ├── scheduler/ · ledger/   # Filter+Score 调度算法、标签污点与 GPU 账本（防超卖）
+│   ├── operator/ · k8s/       # Kubernetes Operator 调谐与 Volcano 资源封装
+│   ├── autoscaling/           # 节点弹性伸缩与闲置 GPU 节点自动回收
+│   ├── agent/ · logstream/    # 节点执行器、实时日志流与 Web Terminal 通道
+│   ├── datamanager/ · imagemanager/  # 数据集与容器镜像管理
+│   ├── repository/ · cache/ · mq/ · storage/  # MongoDB / Redis / NSQ / MinIO 抽象（含内存单测实现）
+│   ├── metrics/ · tracing/ · notify/ · logger/ · config/ · bootstrap/  # 可观测、告警与启动装配
+├── pkg/                       # 通用工具包（idgen / apperr / httpx）
+├── configs/                   # apiserver / scheduler / agent 配置示例
+├── docs/                      # 专项设计与优化执行文档（5 篇）
+└── web/                       # Vue 3 + Arco Design 前端控制台（12 个页面视图）
 ```
 
-## 架构设计要点
+---
 
-- **控制面 / 数据面分离**：Go 微服务（无状态）负责调度决策，Agent（数据面）负责实际执行。
-- **接口抽象 + 依赖注入**：存储/缓存/消息/对象存储均通过接口抽象，提供内存实现（单测）与真实实现（生产）。
-- **防超卖**：资源账本原子扣减 + 调度失败回滚。
-- **幂等**：消息消费者对已终态任务忽略更新，以 MongoDB 为真相源。
+## 核心能力与架构要点
+
+- **控制面 / 数据面分离**：无状态 Go 控制面负责调度决策与状态机收敛，节点 Agent 与 K8s Operator 负责任务落地执行。
+- **两阶段调度与防超卖**：`Filter + Score` 支持节点标签/污点亲和、周期 Cron 与分片调度；GPU 资源账本原子扣减并在调度失败时自动回滚。
+- **DAG 工作流编排**：前端集成 Vue Flow 可视化编辑器（`WorkflowEditor` / `WorkflowList` / `WorkflowRunDetail`），支持多节点依赖编排与运行诊断。
+- **云原生与企业级特性**：支持 K8s Operator & Volcano 批调度、OIDC SSO 单点登录、多租户项目空间与算力计量（`Metering`）、闲置节点自动回收（`autoscaling`）、节点一键安装脚本与 Web Terminal。
+- **接口抽象 + 零依赖单测**：存储/缓存/消息/对象存储全部接口化，提供内存实现与真实实现，无需外部中间件即可跑通 `go test -race ./...` 全闭环验证。
+
+---
+
+## 前端控制台页面（`web/src/views/`）
+
+`Dashboard`（算力大盘）· `Nodes`（节点与终端）· `Tasks`（任务与模板）· `Projects`（多租户项目）· `ScheduleManagement`（周期/分片调度）· `WorkflowList` / `WorkflowEditor` / `WorkflowRunDetail`（DAG 工作流）· `Metering`（算力计量）· `Login` / `Register`（含 OIDC SSO）· `Layout`（全局导航与国际化）。
+
+---
 
 ## 构建与测试
 
-### 后端
+### 后端（Go 1.26）
 
 ```bash
-# 编译全部
+# 编译全部入口与包
 go build ./...
 
-# 运行单元测试（无需外部中间件，使用内存实现）
-go test ./...
+# 运行单元测试与竞态检测（使用内存实现，无需外部中间件）
+go test -race ./...
+
+# 静态检查与依赖完整性校验
+go mod verify
+go vet ./...
 ```
 
-### 前端
+### 前端（Node 20+）
 
 ```bash
 cd web
-npm install
+npm ci
 npm run dev      # 开发模式（默认代理 /api 到 http://localhost:8080）
 npm run build    # 生产构建
 ```
 
-## 运行（需先启动 MongoDB / Redis / NSQ / MinIO）
+---
+
+## 本地运行（需先启动 MongoDB / Redis / NSQ / MinIO）
 
 ```bash
 # 1. 启动控制面 API 服务
@@ -79,45 +92,21 @@ go run ./cmd/scheduler -config configs/scheduler.yaml
 
 # 3. 在 GPU 节点启动 Agent
 go run ./cmd/agent -config configs/agent.yaml
+
+# 4. （可选）启动 Kubernetes Operator
+go run ./cmd/operator
 ```
 
-配置中的连接信息可通过环境变量覆盖：
-`QT_MONGO_URI`、`QT_REDIS_ADDR`、`QT_NSQD_ADDR`、`QT_MINIO_ENDPOINT`、`QT_JWT_SECRET`。
+常用环境变量覆盖：`QT_MONGO_URI`、`QT_REDIS_ADDR`、`QT_NSQD_ADDR`、`QT_MINIO_ENDPOINT`、`QT_JWT_SECRET`、`QT_AGENT_TOKEN`。
 
-## 核心闭环
-
-用户提交任务 → 落库 & 入优先级队列 → 调度器 Filter+Score 选节点 → 账本扣减 →
-NSQ 下发到目标节点 → Agent 执行（注入 CUDA_VISIBLE_DEVICES）→ 状态经 NSQ 回传 →
-控制面更新任务状态 → 前端展示。
-
-该闭环在 `internal/service/service_test.go` 的 `TestClosedLoop` 中以内存实现完整验证。
+---
 
 ## 安全说明
 
 生产部署前请务必：
 
-- **JWT 密钥**：通过环境变量 `QT_JWT_SECRET` 注入强随机密钥（`openssl rand -hex 32`）。
-  服务检测到默认占位密钥时将**拒绝启动**；本地开发可临时设 `QT_ALLOW_INSECURE_DEFAULTS=1` 放行。
-- **对象存储凭证**：通过 `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` 覆盖默认值，勿沿用 `minioadmin`。
-- **Agent 认证**：设置 `QT_AGENT_TOKEN`，Agent 注册/心跳需携带 `Authorization: Bearer <token>`。
-- **任务执行隔离**：任务命令在 Agent 节点执行，生产环境应通过容器（nvidia-container-runtime）隔离，避免宿主机被任意命令影响。
-
-提交前建议启用敏感信息预扫描钩子，防止密钥/内网地址误入仓库：
-
-```bash
-ln -sf ../../scripts/check-secrets.sh .git/hooks/pre-commit
-chmod +x .git/hooks/pre-commit
-```
-
-## 贡献指南
-
-欢迎提交 Issue 与 Pull Request：
-
-1. Fork 本仓库并基于 `main` 创建特性分支。
-2. 提交前运行 `go build ./...`、`go test ./...` 与 `bash scripts/check-secrets.sh --all`。
-3. 遵循现有代码风格，提交信息使用约定式格式（`feat:`/`fix:`/`docs:` 等）。
-4. 确保不引入任何真实凭证、内网地址或个人身份信息。
-
-## 许可
-
-本项目基于 [MIT License](./LICENSE) 开源。
+- **JWT 密钥**：通过 `QT_JWT_SECRET` 注入强随机密钥（`openssl rand -hex 32`）；检测到默认占位密钥时服务拒绝启动（仅本地开发可设 `QT_ALLOW_INSECURE_DEFAULTS=1`）。
+- **对象存储凭证**：通过 `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` 覆盖默认值。
+- **Agent 认证**：配置 `QT_AGENT_TOKEN`，注册与心跳需携带 `Authorization: Bearer <token>`。
+- **执行隔离**：生产环境通过容器运行时（`nvidia-container-runtime`）隔离任务命令。
+- **密钥防泄漏**：提交前运行 `bash scripts/check-secrets.sh --all`（CI 同步执行 `check-secrets` 与 `gitleaks`）。

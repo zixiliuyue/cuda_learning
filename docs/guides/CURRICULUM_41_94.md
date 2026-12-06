@@ -1,7 +1,8 @@
-# CUDA 进阶大纲 — AI Infra 专精路线 (Day 41-90)
+# CUDA 进阶大纲 — AI Infra 专精与现代硬件补强路线 (Day 41-94)
 
-> **定位**：在前 40 天「通用 CUDA 基础」之上，向 **AI Infra（大模型训练/推理/部署）** 方向专精。
-> **前置**：完成 Day 1-40，掌握 CUDA C++ 手写 Kernel、共享内存/合并访问优化、Flash Attention 原理、PyTorch CUDA 扩展、多 GPU + NCCL 入门。
+> **定位**：在前 40 天「通用 CUDA 基础」之上，向 **AI Infra（大模型训练/推理/部署）与现代 GPU 硬件指令** 方向专精。
+> **状态**：**Day 41–94（第 9–14 阶段，共 54 天）已全部落地**，所有目录均配齐 `README.md`、可运行脚本及 `CMakeLists.txt` / `build_nmake.bat`。
+> **前置**：完成 Day 1–40（见 [CURRICULUM_01_40.md](CURRICULUM_01_40.md)），掌握 CUDA C++ 手写 Kernel、共享内存/合并访问优化、Flash Attention 原理、PyTorch CUDA 扩展、多 GPU + NCCL 入门。
 > **目标岗位对齐**：AI Infra 训练优化工程师 / 模型端侧部署 / AI Infra 推理优化工程师。
 
 ---
@@ -251,15 +252,16 @@
 
 ---
 
-## 实施顺序
+## 阶段落地与推荐学习顺序
 
-按见效速度与硬件可行性，落地顺序为：
+全部六个进阶阶段均已落地，推荐按见效速度与硬件可行性循序推进：
 
 1. **第九阶段 Triton (Day 41-47)** ← 优先，单卡可跑、三家通用
 2. **第十阶段 LLM 推理 (Day 48-58)** ← 次之，单卡可跑、命中推理岗核心
-3. 第十一阶段 模型压缩部署 (Day 59-66)
-4. 第十二阶段 分布式训练 (Day 67-80)
-5. 第十三阶段 通信·存储·工程化 (Day 81-90)
+3. **第十一阶段 模型压缩部署 (Day 59-66)** ← 单卡量化/剪枝/蒸馏/TensorRT
+4. **第十二阶段 分布式训练 (Day 67-80)** ← 单卡模拟与多卡真并行
+5. **第十三阶段 通信·存储·工程化 (Day 81-90)** ← 通信算法/CUTLASS/存储/排错
+6. **第十四阶段 现代硬件与 AI 审阅补强 (Day 91-94)** ← 原生 CUDA C++ 硬核收官（Tensor Core / CUDA Graph / 排错靶场 / PagedAttention Kernel）
 
 ---
 
@@ -277,4 +279,4 @@ transformers>=4.38.0   # 第十阶段：模型结构参考（可选）
 
 ---
 
-*CUDA 90-Day Learning Project · AI Infra 专精扩展 · 承接前 40 天通用 CUDA 基础*
+*CUDA & AI Infra 94-Day Learning Project · 进阶扩展与现代硬件补强 · 承接前 40 天通用 CUDA 基础*
