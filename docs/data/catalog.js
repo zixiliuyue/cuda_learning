@@ -3,7 +3,7 @@
 window.REPO_CATALOG = {
   "meta": {
     "projectName": "CUDA & AI Infra 工程知识库",
-    "repoPath": "cuda_learning-wt-visual-docs",
+    "repoPath": "cuda_learning",
     "generatedDate": "2026-12-07",
     "targetHardware": "NVIDIA RTX 5060 Ti 16GB (Blackwell · sm_120)",
     "cudaSupport": "CUDA 12.8 ~ 13.x（已在 CUDA 13.1 + VS 2022 实测）",

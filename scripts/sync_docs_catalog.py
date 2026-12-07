@@ -779,7 +779,8 @@ def build_catalog() -> dict[str, Any]:
     return {
         "meta": {
             "projectName": "CUDA & AI Infra 工程知识库",
-            "repoPath": ROOT.name,
+            # 固定仓库规范名而非 ROOT.name，防止 git worktree 或 CI 不同检出目录导致 --check 误报漂移
+            "repoPath": "cuda_learning",
             "generatedDate": datetime.date.today().isoformat(),
             "targetHardware": "NVIDIA RTX 5060 Ti 16GB (Blackwell · sm_120)",
             "cudaSupport": "CUDA 12.8 ~ 13.x（已在 CUDA 13.1 + VS 2022 实测）",
