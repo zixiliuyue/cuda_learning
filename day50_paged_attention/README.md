@@ -123,3 +123,10 @@ Windows：`.\build.bat`
 
 - [Efficient Memory Management for LLM Serving with PagedAttention (vLLM 论文)](https://arxiv.org/abs/2309.06180)
 - [vLLM 官方文档](https://docs.vllm.ai/)
+
+---
+
+## 图解与交互演示
+
+> 🎬 **交互式演示 PPT**：[打开 Day 50 PagedAttention 物理块池分配模拟器](assets/day50_paged_attention_slides.html)（支持为 Seq A / Seq B 动态追加 Token 并观察 `KVBlockPool` 页表映射）。
+

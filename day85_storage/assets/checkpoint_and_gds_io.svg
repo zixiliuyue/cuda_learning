@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 540" width="1160" height="540">
+  <title>大模型存储 I/O 治理：消除 MDS 元数据风暴、多进程预取与 Checkpoint GDS 直写</title>
+  <defs>
+    <style>
+      .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 20px; font-weight: 700; fill: #0F172A; }
+      .sub { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 12.5px; fill: #475569; }
+      .box-t { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13px; font-weight: 700; fill: #1E293B; }
+      .box-s { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 11px; fill: #475569; }
+    </style>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" /></marker>
+  </defs>
+
+  <rect width="1160" height="540" fill="#F8FAFC" rx="12" />
+  <text x="28" y="38" class="title">大规模训练存储瓶颈与数据/Checkpoint 治理全景（Day 85–86）</text>
+  <text x="28" y="60" class="sub">对应 day85_storage/python/storage.py：治理 2000 个小文件 MDS 元数据风暴、异步 Prefetch 流水线与 GPUDirect Storage</text>
+
+  <!-- 1. 小文件风暴 vs Shard -->
+  <rect x="28" y="84" width="540" height="200" rx="10" fill="#FFF7ED" stroke="#FDBA74" stroke-width="1.5" />
+  <text x="46" y="108" class="box-t" fill="#C2410C">1. 存储层治理：消灭小文件元数据风暴（MDS Bottleneck）</text>
+
+  <rect x="46" y="124" width="244" height="144" rx="8" fill="#FFFFFF" stroke="#FB923C" />
+  <text x="168" y="148" text-anchor="middle" class="box-t" fill="#9A3412">❌ 零散小文件 (2000 文件)</text>
+  <text x="60" y="172" class="box-s">每次 open/stat 需找 MDS 鉴权</text>
+  <text x="60" y="192" class="box-s">2000 × 200μs = 400,000μs</text>
+  <text x="60" y="214" class="box-s">大量随机寻道打爆 Lustre MDS</text>
+  <text x="60" y="236" class="box-s" fill="#BE123C">实际有效带宽不到 5%！</text>
+
+  <rect x="308" y="124" width="242" height="144" rx="8" fill="#ECFDF5" stroke="#10B981" />
+  <text x="429" y="148" text-anchor="middle" class="box-t" fill="#065F46">✅ 离线打包 Shard (.bin/.tar)</text>
+  <text x="322" y="172" class="box-s">1 次 open + 顺序流式大块读</text>
+  <text x="322" y="192" class="box-s">200 + 2000×5μs = 10,200μs</text>
+  <text x="322" y="214" class="box-s">Megatron .bin/.idx + mmap</text>
+  <text x="322" y="236" class="box-s" fill="#047857">实测提速 ~39×，线性打满 OST！</text>
+
+  <!-- 2. Prefetch Pipeline -->
+  <rect x="594" y="84" width="538" height="200" rx="10" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5" />
+  <text x="612" y="108" class="box-t" fill="#1D4ED8">2. 训练样本读取：Prefetch 异步队列掩盖 I/O（Day 85 demo_pipeline）</text>
+
+  <rect x="612" y="124" width="502" height="64" rx="8" fill="#FFFBEB" stroke="#F59E0B" />
+  <text x="628" y="147" class="box-t" fill="#B45309">串行加载（naive_pipeline）：IO (8ms) + 计算 (5ms) = 13ms / Batch</text>
+  <text x="628" y="169" class="box-s">GPU 每次算完必须停下来干等下一批 IO，利用率仅 38%</text>
+
+  <rect x="612" y="200" width="502" height="68" rx="8" fill="#FFFFFF" stroke="#2563EB" />
+  <text x="628" y="223" class="box-t" fill="#1E40AF">多线程预取（prefetch_pipeline · num_workers=4, prefetch=4）</text>
+  <text x="628" y="245" class="box-s">后台 Workers 提前把未来 Batch 备入 pin_memory 环形队列；GPU 计算与 H2D 重叠！</text>
+
+  <!-- 3. Checkpoint & GDS -->
+  <rect x="28" y="302" width="1104" height="210" rx="10" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.5" />
+  <text x="46" y="328" class="box-t" fill="#047857">3. 百 GB ~ TB 级 Checkpoint 与多模态高清视频：异步双阶段快照 + GPUDirect Storage（Day 84 / Day 86）</text>
+
+  <rect x="46" y="346" width="330" height="148" rx="8" fill="#FFFFFF" stroke="#10B981" />
+  <text x="211" y="372" text-anchor="middle" class="box-t">异步 Checkpoint（Day 84）</text>
+  <text x="62" y="396" class="box-s">1. 极速 D2H 拷进主机锁页内存 (&lt;1s)</text>
+  <text x="62" y="418" class="box-s">2. 训练立刻继续下一 Step</text>
+  <text x="62" y="440" class="box-s">3. 后台进程慢速序列化落盘 S3/Lustre</text>
+  <text x="62" y="466" class="box-s" fill="#047857">不卡住千卡 GPU 空等写盘！</text>
+
+  <rect x="412" y="346" width="340" height="148" rx="8" fill="#D1FAE5" stroke="#059669" />
+  <text x="582" y="372" text-anchor="middle" class="box-t" fill="#065F46">GPUDirect Storage (cuFile · Day 86)</text>
+  <text x="428" y="396" class="box-s">NVMe SSD ──PCIe P2P DMA──▶ GPU VRAM</text>
+  <text x="428" y="418" class="box-s">彻底绕过 CPU 页缓存与内存拷贝</text>
+  <text x="428" y="440" class="box-s">要求 4KB 对齐大块 + nvidia-fs 驱动</text>
+  <text x="428" y="466" class="box-s" fill="#065F46">将千亿模型故障恢复时间从数十分钟缩到秒级</text>
+
+  <rect x="788" y="346" width="326" height="148" rx="8" fill="#FFFFFF" stroke="#10B981" />
+  <text x="951" y="372" text-anchor="middle" class="box-t">多卡分工读数（防重复读爆）</text>
+  <text x="804" y="396" class="box-s">• 同组 TP/PP 卡吃同一批 Batch：</text>
+  <text x="804" y="418" class="box-s">  仅由 TP Rank 0 从存储读盘，再走</text>
+  <text x="804" y="440" class="box-s">  NVLink Broadcast 秒级同步组内卡</text>
+  <text x="804" y="466" class="box-s">• 不同 DP 组按 dp_rank 切分不重叠分片</text>
+</svg>

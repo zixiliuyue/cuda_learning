@@ -39,3 +39,10 @@ bash build.sh
 
 1. 改为支持 **GQA（Grouped-Query Attention）**：让 `num_kv_heads < num_heads`，通过 `kv_head = head_id / group_size` 共享 KV 缓存页，体会为什么 GQA 能大幅节省 KV Cache 显存。
 2. 当序列长度很长（如 `ctx_len = 4096`）时，仅用 1 个 Warp 串行扫所有历史块会算力闲置，查一查 vLLM 是如何做 **Split-K / FlashDecoding** 并行切分序列再二次归约的。
+
+---
+
+## 图解与交互演示
+
+> 🎬 **交互式演示 PPT**：[打开 Day 94 原生 CUDA PagedAttention Kernel 追踪演示](assets/day94_paged_attention_slides.html)（选择变长请求观察 `d_block_tables` 物理块链与单 Warp 32 Lanes Online Softmax 融合流水）。
+

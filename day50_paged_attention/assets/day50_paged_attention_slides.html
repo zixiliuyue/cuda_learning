@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 50: PagedAttention 分页显存池与块表映射 — 交互模拟</title>
+<link rel="stylesheet" href="../../docs/assets/slides-kit/slides.css" />
+<style>
+  .pool-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .pblock {
+    padding: 8px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-inset);
+    font-family: var(--mono);
+    font-size: 11px;
+    transition: all 0.2s;
+  }
+  .pblock.seqA { background: var(--cyan-soft); border-color: var(--cyan); }
+  .pblock.seqB { background: var(--green-soft); border-color: var(--green); }
+  .pblock.free { opacity: 0.55; border-style: dashed; }
+  .slot-dots { display: flex; gap: 3px; margin-top: 5px; }
+  .slot-dot { flex: 1; height: 8px; border-radius: 2px; background: var(--border); }
+  .slot-dot.filled-a { background: var(--cyan); }
+  .slot-dot.filled-b { background: var(--green); }
+</style>
+</head>
+<body
+  data-badge="CUDA DAY 50"
+  data-title="PagedAttention：虚拟块表与物理 KVBlockPool 管理"
+  data-portal="../../docs/index.html#curriculum"
+>
+  <main class="stage">
+    <section class="slide active" data-title="封面">
+      <div class="slide-body cover">
+        <div class="cover-kicker">day50_paged_attention/python/paged_attention.py</div>
+        <h1>像操作系统虚拟内存一样管理显存<br/>PagedAttention 块池与 Block Table 映射图解</h1>
+        <p class="cover-sub">
+          传统推理按 <code>max_len = 64</code> 预先连续占位，内部+外部显存碎片高达 60%+；<br/>
+          <code>KVBlockPool</code> 将显存切成固定大小的物理块（<code>block_size = 4</code>），用 <code>block_table</code> 按需动态拼接！
+        </p>
+        <div class="cover-pills">
+          <div class="pill">物理块池 <strong>KVBlockPool(8 blocks × 4 slots)</strong></div>
+          <div class="pill">页表映射 <strong>block_table: [1, 4, 6]</strong></div>
+          <div class="pill">零外部碎片 <strong>按需 append_token 申请</strong></div>
+        </div>
+        <div><button class="btn btn-primary" onclick="goToSlide(1)">进入物理块池模拟器 →</button></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="连续分配碎片痛点">
+      <div class="slide-header">
+        <div class="slide-title">1. <code>demo_fragmentation</code>：为什么连续预分配浪费大半显存？</div>
+        <span class="slide-tag">seq_lens = [3, 17, 5, 40, 1, 9] · max_len = 64</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card" style="border-color:rgba(251,113,133,0.45);">
+            <h3><span class="dot dot-rose"></span>传统连续显存预分配（痛点）</h3>
+            <ul style="padding-left:18px; font-size:13.5px; line-height:1.85;">
+              <li><strong>内部碎片：</strong>请求实际只生成 3 个 Token，却必须提前占死 <code>max_len=64</code> 的槽位，其余 61 个槽位全空转；</li>
+              <li><strong>外部碎片：</strong>不同长度请求释放后留下零散空洞，总空闲够用却拼不出连续大块；</li>
+              <li><strong>无法共享前缀：</strong>相同 System Prompt / Beam Search 必须各存一份物理副本。</li>
+            </ul>
+          </div>
+          <div class="card" style="border-color:rgba(118,185,0,0.45);">
+            <h3><span class="dot dot-green"></span>PagedAttention 分页机制（解法）</h3>
+            <ul style="padding-left:18px; font-size:13.5px; line-height:1.85;">
+              <li>把整个 KV Cache 划为固定步长 <code>block_size</code> 的物理页框（<code>KVBlockPool</code>）；</li>
+              <li>每条序列只维护一张轻量级整数映射表 <code>block_table</code>；</li>
+              <li><strong>浪费上界封死：</strong>每条序列最多只有<strong>最后一个块</strong>未满（平均仅浪费 <code>block_size / 2</code> 个槽位），显存利用率逼近 96%+！</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="交互式 KVBlockPool 分配器">
+      <div class="slide-header">
+        <div class="slide-title">2. 交互演练：动态追加 Token，观察 <span class="cyan">Seq A</span> 与 <span class="accent">Seq B</span> 交叉占块</div>
+        <span class="slide-tag">num_blocks = 8 · block_size = 4</span>
+      </div>
+      <div class="slide-body">
+        <div class="ctrl-row" style="justify-content:space-between;">
+          <div class="ctrl-row">
+            <button class="btn btn-cyan" id="btnAddA" type="button">+1 Token 给 Seq A</button>
+            <button class="btn btn-primary" id="btnAddB" type="button">+1 Token 给 Seq B</button>
+            <button class="btn btn-rose" id="btnFreeA" type="button">释放 Seq A</button>
+            <button class="btn" id="btnResetPool" type="button">↺ 重置</button>
+          </div>
+          <span class="txn-badge txn-good" id="poolFreeBadge">空闲物理块：5 / 8</span>
+        </div>
+
+        <div class="grid-2-asym">
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>序列逻辑块表（<code>PagedSequence.block_table</code>）</h3>
+            <div class="formula-box" id="seqTablesBox" style="font-size:12.5px; line-height:1.8;"></div>
+            <p class="muted" style="font-size:12px;">
+              当 A 与 B 交替生成时，它们的逻辑连续 Token 对应到<strong>物理不连续</strong>的块号；释放 A 后，它的物理块会立刻归还自由队列，无缝给 B 复用！
+            </p>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-green"></span>物理显存池 <code>KVBlockPool</code>（8 个物理 Block，每块 4 槽位）</h3>
+            <div class="pool-grid" id="poolGrid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="Prefix Caching 与 Copy-on-Write">
+      <div class="slide-header">
+        <div class="slide-title">3. 分页带来的红利：Prefix Sharing 与 Copy-on-Write</div>
+        <span class="slide-tag">day50_paged_attention → day94</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>多请求共享相同 System Prompt</h3>
+            <p class="muted">多个并发请求的 <code>block_table</code> 前几项直接指向同一批只读物理块 ID（引用计数 <code>ref_count &gt; 1</code>），只在各自独立生成的尾部块分配新物理块，零额外显存拷贝。</p>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-green"></span>如何真正跑起来？（衔接 Day 94）</h3>
+            <p class="muted">注意力计算时，传统的矩阵乘法要求 K/V 连续；<strong>Day 94</strong> 将演示如何用原生 CUDA 编写 <code>paged_attention_decode_kernel</code>，让每个 Warp 直接按 <code>d_block_tables</code> 间接寻址并融合 Online Softmax！</p>
+          </div>
+        </div>
+        <div style="text-align:center;"><button class="btn" onclick="goToSlide(0)">↺ 回到首页</button></div>
+      </div>
+    </section>
+  </main>
+
+<script src="../../docs/assets/slides-kit/slides.js"></script>
+<script>
+  const NUM_BLOCKS = 8;
+  const BLOCK_SIZE = 4;
+  let blocks = [];
+  let seqA = { tokens: 0, table: [] };
+  let seqB = { tokens: 0, table: [] };
+
+  function resetPool() {
+    blocks = Array.from({ length: NUM_BLOCKS }, (_, id) => ({ id, owner: null, used: 0 }));
+    seqA = { tokens: 0, table: [] };
+    seqB = { tokens: 0, table: [] };
+    // 预填充演示初态：A=5 tokens, B=3 tokens 交错分配
+    for (let i = 0; i < 3; i++) appendTok(seqA, 'A', false);
+    for (let i = 0; i < 3; i++) appendTok(seqB, 'B', false);
+    for (let i = 0; i < 2; i++) appendTok(seqA, 'A', false);
+    renderPool();
+  }
+
+  function appendTok(seq, name, rerender = true) {
+    const needNew = seq.tokens % BLOCK_SIZE === 0;
+    if (needNew) {
+      const freeBlk = blocks.find(b => b.owner === null);
+      if (!freeBlk) {
+        if (rerender) alert('物理显存池已满（8/8 块全被占用），可释放一条序列再试！');
+        return;
+      }
+      freeBlk.owner = name;
+      freeBlk.used = 0;
+      seq.table.push(freeBlk.id);
+    }
+    const lastId = seq.table[seq.table.length - 1];
+    blocks[lastId].used++;
+    seq.tokens++;
+    if (rerender) renderPool();
+  }
+
+  function freeSeq(seq) {
+    seq.table.forEach(bid => {
+      blocks[bid].owner = null;
+      blocks[bid].used = 0;
+    });
+    seq.tokens = 0;
+    seq.table = [];
+    renderPool();
+  }
+
+  function renderPool() {
+    const freeCnt = blocks.filter(b => b.owner === null).length;
+    document.getElementById('poolFreeBadge').textContent = `空闲物理块：${freeCnt} / ${NUM_BLOCKS}`;
+    document.getElementById('poolFreeBadge').className = 'txn-badge ' + (freeCnt > 0 ? 'txn-good' : 'txn-bad');
+
+    document.getElementById('seqTablesBox').innerHTML =
+      `<div><strong style="color:var(--cyan);">Seq A</strong>：${seqA.tokens} tokens → block_table = <code>[${seqA.table.join(', ')}]</code></div>` +
+      `<div><strong style="color:var(--green);">Seq B</strong>：${seqB.tokens} tokens → block_table = <code>[${seqB.table.join(', ')}]</code></div>`;
+
+    document.getElementById('poolGrid').innerHTML = blocks.map(b => {
+      const cls = b.owner === 'A' ? 'seqA' : b.owner === 'B' ? 'seqB' : 'free';
+      const dots = Array.from({ length: BLOCK_SIZE }, (_, k) => {
+        const fill = k < b.used ? (b.owner === 'A' ? 'filled-a' : 'filled-b') : '';
+        return `<span class="slot-dot ${fill}"></span>`;
+      }).join('');
+      return `
+        <div class="pblock ${cls}">
+          <div style="display:flex;justify-content:space-between;">
+            <strong>Phys #${b.id}</strong>
+            <span>${b.owner ? `Seq ${b.owner}` : 'FREE'}</span>
+          </div>
+          <div class="muted" style="font-size:10px;margin-top:2px;">${b.used}/${BLOCK_SIZE} slots</div>
+          <div class="slot-dots">${dots}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  document.getElementById('btnAddA').onclick = () => appendTok(seqA, 'A');
+  document.getElementById('btnAddB').onclick = () => appendTok(seqB, 'B');
+  document.getElementById('btnFreeA').onclick = () => freeSeq(seqA);
+  document.getElementById('btnResetPool').onclick = resetPool;
+  resetPool();
+</script>
+</body>
+</html>

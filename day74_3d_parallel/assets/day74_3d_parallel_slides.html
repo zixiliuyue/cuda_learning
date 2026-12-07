@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 74: 3D 混合并行拓扑映射与 1F1B 流水线气泡 — 交互探索</title>
+<link rel="stylesheet" href="../../docs/assets/slides-kit/slides.css" />
+<style>
+  .rank-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .rank-card {
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-inset);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    text-align: center;
+  }
+  .rank-card.pp0 { border-top: 3px solid var(--cyan); }
+  .rank-card.pp1 { border-top: 3px solid var(--green); }
+  .rank-card.pp2 { border-top: 3px solid var(--amber); }
+  .rank-card.pp3 { border-top: 3px solid var(--purple); }
+</style>
+</head>
+<body
+  data-badge="CUDA DAY 74"
+  data-title="3D 混合并行 (DP × TP × PP) 拓扑映射与硬件亲和法则"
+  data-portal="../../docs/index.html#curriculum"
+>
+  <main class="stage">
+    <section class="slide active" data-title="封面">
+      <div class="slide-body cover">
+        <div class="cover-kicker">day74_3d_parallel/python/hybrid_parallel.py</div>
+        <h1>千亿参数训练的三大通信维度正交分解<br/>DP × TP × PP 硬件拓扑映射与 1F1B 气泡</h1>
+        <p class="cover-sub">
+          对应 <code>build_grid(dp, tp, pp)</code>：<code>world_rank = pp_rank * (dp * tp) + dp_rank * tp + tp_rank</code>；<br/>
+          将最重的 <strong>TP</strong> 放入单机 NVLink 域，<strong>PP</strong> 跨机点对点传激活，<strong>DP</strong> 走最后梯度归约！
+        </p>
+        <div class="cover-pills">
+          <div class="pill">TP 内切 <strong>AllReduce/层 · 最吃带宽</strong></div>
+          <div class="pill">PP 切层 <strong>Send/Recv · 1F1B 降气泡</strong></div>
+          <div class="pill">DP 扩批 <strong>AllReduce/Step · 可计算重叠</strong></div>
+        </div>
+        <div><button class="btn btn-primary" onclick="goToSlide(1)">进入 8 卡拓扑实验 →</button></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="8 卡 3D 拓扑与通信权衡模拟器">
+      <div class="slide-header">
+        <div class="slide-title">1. 交互切换 8 GPU 的 <span class="cyan">(DP, TP, PP)</span> 因式分解方案</div>
+        <span class="slide-tag">world_size = 8 · 8 层网络</span>
+      </div>
+      <div class="slide-body">
+        <div class="ctrl-row" style="justify-content:space-between;">
+          <div class="ctrl-row">
+            <button class="pill-tab active" data-cfg="2,2,2" type="button">DP=2, TP=2, PP=2（均衡 3D）</button>
+            <button class="pill-tab" data-cfg="1,4,2" type="button">DP=1, TP=4, PP=2（超大模型）</button>
+            <button class="pill-tab" data-cfg="2,4,1" type="button">DP=2, TP=4, PP=1（无 PP 气泡）</button>
+            <button class="pill-tab" data-cfg="4,2,1" type="button">DP=4, TP=2, PP=1（高吞吐 DP）</button>
+          </div>
+          <span class="txn-badge txn-good" id="cfgBadge">TP 组内相邻 rank 绑定最密通信</span>
+        </div>
+
+        <div class="card">
+          <h3><span class="dot dot-cyan"></span>8 张 GPU 的三维坐标映射（<code>world_rank = pp*(dp*tp) + dp*tp + tp</code>）</h3>
+          <div class="rank-grid" id="rankGrid"></div>
+          <div class="formula-box" id="cfgDetail" style="font-size:12.5px; margin-top:4px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="1F1B 流水线气泡与拓扑黄金法则">
+      <div class="slide-header">
+        <div class="slide-title">2. 为什么必须按 <span class="accent">TP → PP → DP</span> 顺序排 Rank？</div>
+        <span class="slide-tag">GPipe vs 1F1B · 硬件亲和法则</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3><span class="dot dot-amber"></span>PP 流水线气泡率：<code>(p - 1) / (m + p - 1)</code></h3>
+            <p class="muted">把 1 个大 Batch 切成 <code>m</code> 个 Micro-Batch：</p>
+            <ul style="padding-left:18px; font-size:13.5px; line-height:1.8;">
+              <li><strong>GPipe</strong>：先做完 <code>m</code> 个前向再做 <code>m</code> 个反向，激活显存随 <code>m</code> 暴涨；</li>
+              <li><strong>1F1B（One-Forward-One-Backward）</strong>：稳态每做 1 次前向立刻接 1 次反向并释放旧激活，激活显存封顶于 <code>O(p)</code>；当 <code>m ≥ 4p</code> 时气泡压到 &lt;20%。</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-green"></span>三维度与物理网络的铁律匹配</h3>
+            <ol style="padding-left:18px; font-size:13.5px; line-height:1.85;">
+              <li><strong>TP 最内层（<code>tp_rank</code> 相邻）</strong>：每层前向/反向都要做 2 次 AllReduce，且在关键路径不能被遮盖，必须吃单机 8 卡 <strong>NVLink (900 GB/s)</strong>；</li>
+              <li><strong>PP 中层（跨机 P2P）</strong>：只传边界激活张量，通信量最小，最适合跨节点走 RDMA；</li>
+              <li><strong>DP 最外层</strong>：只在反向末期按桶异步 AllReduce（<code>DDP/FSDP Overlap</code>），与计算高度重叠。</li>
+            </ol>
+          </div>
+        </div>
+        <div style="text-align:center;"><button class="btn" onclick="goToSlide(0)">↺ 回到首页</button></div>
+      </div>
+    </section>
+  </main>
+
+<script src="../../docs/assets/slides-kit/slides.js"></script>
+<script>
+  let curCfg = '2,2,2';
+
+  function render3d() {
+    document.querySelectorAll('[data-cfg]').forEach(b => b.classList.toggle('active', b.dataset.cfg === curCfg));
+    const [dp, tp, pp] = curCfg.split(',').map(Number);
+    const layersPerStage = 8 / pp;
+
+    const cells = [];
+    for (let p = 0; p < pp; p++) {
+      for (let d = 0; d < dp; d++) {
+        for (let t = 0; t < tp; t++) {
+          const rank = p * (dp * tp) + d * tp + t;
+          const lStart = p * layersPerStage;
+          const lEnd = lStart + layersPerStage - 1;
+          cells.push(`
+            <div class="rank-card pp${p}">
+              <div style="font-weight:800;font-size:13px;">GPU #${rank}</div>
+              <div style="margin:4px 0;color:var(--cyan);">(dp=${d}, tp=${t}, pp=${p})</div>
+              <div class="muted" style="font-size:10.5px;">负责第 ${lStart}~${lEnd} 层<br/>权重切 1/${tp} · 数据分片 ${d}</div>
+            </div>
+          `);
+        }
+      }
+    }
+    document.getElementById('rankGrid').innerHTML = cells.join('');
+    document.getElementById('cfgBadge').textContent = `TP组=${dp * pp}组 · 每组${tp}卡 · PP阶段=${pp}`;
+    document.getElementById('cfgDetail').innerHTML =
+      `拓扑职责：共 <strong>${pp}</strong> 个流水线阶段（每段 ${layersPerStage} 层），每段内含 <strong>${dp}</strong> 份数据并行副本；` +
+      `同一 TP 组内的 <strong>${tp}</strong> 个连续编号 GPU（如 #0..#${tp - 1}）绑定在同一机内 NVLink 域完成层内矩阵分片 AllReduce。`;
+  }
+
+  document.querySelectorAll('[data-cfg]').forEach(b => b.onclick = () => { curCfg = b.dataset.cfg; render3d(); });
+  render3d();
+</script>
+</body>
+</html>

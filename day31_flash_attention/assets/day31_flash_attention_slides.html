@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 31 / 44: FlashAttention Tiling 与 Online Softmax — 交互式步进演示</title>
+<link rel="stylesheet" href="../../docs/assets/slides-kit/slides.css" />
+<style>
+  .fa-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .fa-tile {
+    padding: 9px 6px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--bg-inset);
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    transition: all 0.2s;
+  }
+  .fa-tile.active { background: var(--green-soft); border-color: var(--green); font-weight: 700; transform: scale(1.03); }
+  .fa-tile.done { background: var(--cyan-soft); border-color: var(--cyan); }
+</style>
+</head>
+<body
+  data-badge="CUDA DAY 31 · 44"
+  data-title="FlashAttention：SRAM Tiling 与 Online Softmax 步进图解"
+  data-portal="../../docs/index.html#curriculum"
+>
+  <main class="stage">
+    <section class="slide active" data-title="封面">
+      <div class="slide-body cover">
+        <div class="cover-kicker">day31_flash_attention/src/main.cu · day44_triton_flash_attn</div>
+        <h1>不落盘 O(N²) 注意力矩阵的秘密<br/>FlashAttention 分块融合与 Online Softmax</h1>
+        <p class="cover-sub">
+          标准 Attention 把 <code>S = Q·Kᵀ</code> 与 <code>P = softmax(S)</code> 反复写回慢速 HBM；<br/>
+          FlashAttention 只把 <code>s_k</code> / <code>s_v</code>（<code>TILE_SIZE = 32</code>）搬进片上 SRAM，用 <code>m</code> 与 <code>l</code> 动态重缩放一遍搞定！
+        </p>
+        <div class="cover-pills">
+          <div class="pill">HBM 降阶 <strong>O(N²) → O(N)</strong></div>
+          <div class="pill">核心因子 <strong>alpha = exp(m_old - m_new)</strong></div>
+          <div class="pill">双引擎实现 <strong>CUDA float4 + Triton tl.dot</strong></div>
+        </div>
+        <div><button class="btn btn-primary" onclick="goToSlide(1)">开始 Online Softmax 演练 →</button></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="标准 Attention 的 HBM 瓶颈">
+      <div class="slide-header">
+        <div class="slide-title">1. 为什么标准 Attention 在长序列下被 <span class="rose">HBM 带宽</span> 卡死？</div>
+        <span class="slide-tag">standard_attention_kernel vs flash_attention_kernel</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card" style="border-color: rgba(251,113,133,0.45);">
+            <h3><span class="dot dot-rose"></span>标准三步（Materialize N×N 矩阵）</h3>
+            <ol style="padding-left:18px; font-size:13.5px; line-height:1.85;">
+              <li>算 <code>S = QKᵀ</code> → <strong>写入 HBM</strong>（N×N 巨型矩阵）；</li>
+              <li>读 <code>S</code> 算 <code>P = Softmax(S)</code>（3-pass：找 max → 求 exp 和 → 归一化）→ <strong>写回 HBM</strong>；</li>
+              <li>再读 <code>P</code> 和 <code>V</code> 算 <code>O = PV</code> → <strong>写入 HBM</strong>。</li>
+            </ol>
+            <p class="muted">当序列长 <code>N = 32K</code> 时，单头 N×N float 矩阵就高达 4GB，90% 时间花在来回搬运 HBM！</p>
+          </div>
+          <div class="card" style="border-color: rgba(118,185,0,0.45);">
+            <h3><span class="dot dot-green"></span>FlashAttention 融合（IO-Aware）</h3>
+            <p class="muted">把 <code>Q</code> 分块留在寄存器/SRAM，外循环（或内循环）每次只载入一小块 <code>K_j, V_j</code>（<code>32×64</code> 仅 16KB Shared Memory）：</p>
+            <div class="formula-box" style="font-size:12.5px;">
+              m_new = max(m_old, rowmax(S_ij))<br/>
+              alpha = exp(m_old - m_new)<br/>
+              l_new = l_old * alpha + rowsum(exp(S_ij - m_new))<br/>
+              O = O * alpha + exp(S_ij - m_new) * V_j
+            </div>
+            <p class="muted">最终循环结束仅做一次 <code>O = O / l</code>，全程<strong>零中间矩阵落 HBM</strong>！</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="Online Softmax 步进模拟器">
+      <div class="slide-header">
+        <div class="slide-title">2. 交互步进：遍历 K/V Tile，看 <span class="accent">m / l / O</span> 如何动态自我修正</div>
+        <span class="slide-tag">模拟 1 行 Q 扫描 4 个 K/V Tile</span>
+      </div>
+      <div class="slide-body">
+        <div class="ctrl-row" style="justify-content:space-between;">
+          <div class="ctrl-row">
+            <button class="btn btn-primary" id="btnFaStep" type="button">加载下一块 K/V Tile →</button>
+            <button class="btn" id="btnFaReset" type="button">↺ 重置</button>
+          </div>
+          <span class="txn-badge txn-good" id="faBadge">准备加载 Tile 0 / 4</span>
+        </div>
+
+        <div class="grid-2-asym">
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>K/V 分块遍历（片上 SRAM 每次仅驻留 1 块）</h3>
+            <div class="fa-grid" id="faTiles"></div>
+            <div class="formula-box" id="faStateBox" style="font-size:12.5px; margin-top:6px;"></div>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-green"></span>重缩放修正逻辑解读</h3>
+            <div id="faExplain" class="muted" style="font-size:13.5px; line-height:1.7;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="CUDA 手写 vs Triton 实现">
+      <div class="slide-header">
+        <div class="slide-title">3. Day 31 (CUDA <code>float4</code>) vs Day 44 (Triton <code>tl.dot</code>)</div>
+        <span class="slide-tag">day31_flash_attention × day44_triton_flash_attn</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>Day 31：CUDA C++ 底层控盘</h3>
+            <ul style="padding-left:18px; font-size:13.5px; line-height:1.8;">
+              <li>手动管理 <code>__shared__ float s_k[32*64], s_v[32*64]</code>（共 16KB）；</li>
+              <li><code>q_reg[HEAD_DIM]</code> 常驻寄存器，<code>flash_attention_float4_kernel</code> 用 128-bit 向量加载提速；</li>
+              <li>需手工保证 <code>__syncthreads()</code> 时序与 Bank 布局。</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-green"></span>Day 44：Triton 现代算子表达</h3>
+            <ul style="padding-left:18px; font-size:13.5px; line-height:1.8;">
+              <li>按 Tile 编程（<code>BLOCK_M=64, BLOCK_N=64</code>），无需手写线程级索引与共享内存同步；</li>
+              <li>用 <code>tl.dot(q, tl.trans(k))</code> 直接调用 Tensor Core，<code>tl.where(mask, s, -inf)</code> 支持 Causal Mask；</li>
+              <li>代码行数不到手写 CUDA 的 1/4，性能可逼近工程库。</li>
+            </ul>
+          </div>
+        </div>
+        <div style="text-align:center;"><button class="btn" onclick="goToSlide(0)">↺ 回到首页</button></div>
+      </div>
+    </section>
+  </main>
+
+<script src="../../docs/assets/slides-kit/slides.js"></script>
+<script>
+  // 模拟 4 个 Tile 的局部 S_ij 分数最大值与局部和（展示最大值突变时 alpha 重缩放作用）
+  const tilesData = [
+    { scores: [1.0, 2.0], v: [0.5, 1.5] },
+    { scores: [1.5, 0.5], v: [1.0, 2.0] },
+    { scores: [4.0, 2.0], v: [2.0, 0.8] }, // 注意第 3 块出现更大值 4.0，会触发大幅重缩放！
+    { scores: [0.0, 1.0], v: [1.2, 0.4] },
+  ];
+  let faStep = 0; // 0..4
+  let m = -Infinity, l = 0, o = 0;
+
+  const faTiles = document.getElementById('faTiles');
+  const faStateBox = document.getElementById('faStateBox');
+  const faExplain = document.getElementById('faExplain');
+  const faBadge = document.getElementById('faBadge');
+
+  function renderFa() {
+    faTiles.innerHTML = tilesData.map((td, idx) => {
+      let cls = 'fa-tile';
+      if (idx + 1 === faStep) cls += ' active';
+      else if (idx + 1 < faStep) cls += ' done';
+      return `<div class="${cls}"><div>K/V Tile #${idx}</div><div class="muted" style="font-size:10.5px;margin-top:4px;">S=[${td.scores.join(', ')}]</div></div>`;
+    }).join('');
+
+    if (faStep === 0) {
+      faBadge.textContent = '初始状态 (0 / 4)';
+      faStateBox.innerHTML = 'm = -∞ &nbsp;|&nbsp; l = 0 &nbsp;|&nbsp; O_acc = 0';
+      faExplain.innerHTML = '点击“加载下一块 K/V Tile”，观察在不知道后续分数有多大的情况下，Online Softmax 如何边扫边修正历史累加结果。';
+    } else if (faStep <= 4) {
+      faBadge.textContent = faStep === 4 ? '✅ 全部完成 → O = O_acc / l' : `正在处理 Tile #${faStep - 1} (${faStep}/4)`;
+      const outVal = (o / l).toFixed(4);
+      faStateBox.innerHTML = `m = <strong>${m.toFixed(2)}</strong> &nbsp;|&nbsp; l = <strong>${l.toFixed(4)}</strong> &nbsp;|&nbsp; O_acc = <strong>${o.toFixed(4)}</strong><br/>当前归一化输出 O/l = <strong style="color:var(--green);">${outVal}</strong>`;
+    }
+  }
+
+  document.getElementById('btnFaStep').onclick = () => {
+    if (faStep >= 4) return;
+    const td = tilesData[faStep];
+    const tileMax = Math.max(...td.scores);
+    const mNew = Math.max(m, tileMax);
+    const alpha = m === -Infinity ? 0 : Math.exp(m - mNew);
+    const exps = td.scores.map(s => Math.exp(s - mNew));
+    const lTile = exps[0] + exps[1];
+    const lNew = l * alpha + lTile;
+    const pvTile = exps[0] * td.v[0] + exps[1] * td.v[1];
+    const oNew = o * alpha + pvTile;
+
+    const note = mNew > m && m !== -Infinity
+      ? `发现新最大值 <code>${mNew.toFixed(1)} &gt; ${m.toFixed(1)}</code>！用缩放因子 <code>alpha = exp(${m.toFixed(1)} - ${mNew.toFixed(1)}) = ${alpha.toFixed(4)}</code> 自动缩小前面所有旧块的权重，数学上与全局 Softmax <strong>完全等价</strong>！`
+      : `本块最大值未超越历史最大值 <code>${mNew.toFixed(1)}</code>（<code>alpha = ${alpha.toFixed(2)}</code>），直接将本块权重和 <code>${lTile.toFixed(3)}</code> 并入 <code>l</code> 并累加 <code>O</code>。`;
+
+    m = mNew; l = lNew; o = oNew;
+    faStep++;
+    faExplain.innerHTML = `<p><strong>Tile #${faStep - 1} 计算过程：</strong></p><p>${note}</p>` +
+      (faStep === 4 ? '<p style="color:var(--green);"><strong>✅ 4 块全部扫完，最后只需做一次 <code>O / l</code> 即得精确输出！</strong></p>' : '');
+    renderFa();
+  };
+
+  document.getElementById('btnFaReset').onclick = () => {
+    faStep = 0; m = -Infinity; l = 0; o = 0;
+    renderFa();
+  };
+  renderFa();
+</script>
+</body>
+</html>

@@ -137,3 +137,12 @@ cd day85_storage
 - [WebDataset 项目](https://github.com/webdataset/webdataset)
 - [Lustre 文件系统架构](https://www.lustre.org/)
 - [PyTorch DataLoader 文档](https://pytorch.org/docs/stable/data.html)
+
+---
+
+## 架构图解
+
+![大规模训练存储治理、Prefetch 与 Checkpoint GDS 路径](assets/checkpoint_and_gds_io.svg)
+
+![现代大模型训练海量数据读取全景架构](../day02_vector_add/assets/llm_data_pipeline.svg)
+

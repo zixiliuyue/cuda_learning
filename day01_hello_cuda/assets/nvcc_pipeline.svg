@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 540" width="1160" height="540">
+  <title>NVCC 异构编译管线与 PTX / SASS 执行架构</title>
+  <defs>
+    <style>
+      .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 20px; font-weight: 700; fill: #0F172A; }
+      .sub { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 12.5px; fill: #475569; }
+      .box-t { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13px; font-weight: 700; fill: #1E293B; }
+      .box-s { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 11px; fill: #475569; }
+      .lane-t { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13px; font-weight: 700; }
+      .edge { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 11px; font-weight: 600; fill: #334155; }
+    </style>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" /></marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" /></marker>
+    <marker id="arr-s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" /></marker>
+  </defs>
+
+  <rect width="1160" height="540" fill="#F8FAFC" rx="12" />
+  <text x="28" y="38" class="title">NVCC 异构编译管线与 PTX / SASS 两阶段生成架构（Day 01）</text>
+  <text x="28" y="60" class="sub">对应 day01_hello_cuda/src/main.cu：nvcc 将 Host C++ 代码与 __global__ Device Kernel 拆路编译，再打包为 Fatbin 交付运行时</text>
+
+  <!-- 源码输入 -->
+  <rect x="28" y="190" width="176" height="128" rx="10" fill="#FFFFFF" stroke="#475569" stroke-width="1.8" />
+  <text x="116" y="220" text-anchor="middle" class="box-t">CUDA 源码 main.cu</text>
+  <text x="116" y="244" text-anchor="middle" class="box-s">Host: main() / printf</text>
+  <text x="116" y="264" text-anchor="middle" class="box-s">Device: __global__</text>
+  <text x="116" y="284" text-anchor="middle" class="box-s">hello_cuda_kernel&lt;&lt;&lt;4,8&gt;&gt;&gt;</text>
+
+  <!-- 拆分器 nvcc / cudafe++ -->
+  <rect x="248" y="206" width="132" height="96" rx="10" fill="#EEF2FF" stroke="#6366F1" stroke-width="1.6" />
+  <text x="314" y="238" text-anchor="middle" class="box-t" fill="#3730A3">nvcc / cudafe++</text>
+  <text x="314" y="259" text-anchor="middle" class="box-s">分离 Host / Device</text>
+  <text x="314" y="278" text-anchor="middle" class="box-s">生成 Stub 注册代码</text>
+
+  <line x1="204" y1="254" x2="244" y2="254" stroke="#475569" stroke-width="2" marker-end="url(#arr-s)" />
+
+  <!-- 上路：Host 编译轨 -->
+  <rect x="424" y="88" width="500" height="120" rx="10" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5" />
+  <text x="440" y="112" class="lane-t" fill="#1D4ED8">CPU 主机端编译轨（Host Compiler）</text>
+
+  <rect x="444" y="128" width="190" height="62" rx="8" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.4" />
+  <text x="539" y="153" text-anchor="middle" class="box-t">GCC / Clang / MSVC</text>
+  <text x="539" y="173" text-anchor="middle" class="box-s">编译 Host C++ 与启动 Stub</text>
+
+  <rect x="694" y="128" width="206" height="62" rx="8" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.4" />
+  <text x="797" y="153" text-anchor="middle" class="box-t">主机目标文件 (.o / .obj)</text>
+  <text x="797" y="173" text-anchor="middle" class="box-s">x86_64 / ARM64 机器码</text>
+
+  <line x1="634" y1="159" x2="690" y2="159" stroke="#2563EB" stroke-width="2" marker-end="url(#arr-b)" />
+  <path d="M 380 232 L 406 232 L 406 159 L 440 159" fill="none" stroke="#2563EB" stroke-width="2" marker-end="url(#arr-b)" />
+
+  <!-- 下路：Device 编译轨 -->
+  <rect x="424" y="230" width="500" height="196" rx="10" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.5" />
+  <text x="440" y="254" class="lane-t" fill="#047857">GPU 设备端两阶段编译轨（Device Compiler）</text>
+
+  <rect x="442" y="274" width="136" height="68" rx="8" fill="#FFFFFF" stroke="#10B981" stroke-width="1.4" />
+  <text x="510" y="301" text-anchor="middle" class="box-t">cicc / NVVM IR</text>
+  <text x="510" y="321" text-anchor="middle" class="box-s">生成虚拟指令 PTX</text>
+
+  <rect x="614" y="274" width="142" height="68" rx="8" fill="#FFFFFF" stroke="#10B981" stroke-width="1.4" />
+  <text x="685" y="301" text-anchor="middle" class="box-t">ptxas 汇编器</text>
+  <text x="685" y="321" text-anchor="middle" class="box-s">-arch=sm_75 / sm_120</text>
+
+  <rect x="792" y="274" width="116" height="68" rx="8" fill="#D1FAE5" stroke="#059669" stroke-width="1.5" />
+  <text x="850" y="301" text-anchor="middle" class="box-t">SASS Cubin</text>
+  <text x="850" y="321" text-anchor="middle" class="box-s">物理芯片指令</text>
+
+  <rect x="442" y="356" width="466" height="54" rx="8" fill="#FFFFFF" stroke="#34D399" stroke-dasharray="4 3" stroke-width="1.3" />
+  <text x="675" y="378" text-anchor="middle" class="box-t" fill="#065F46">Fatbin 胖二进制容器（同时内嵌 SASS + PTX）</text>
+  <text x="675" y="397" text-anchor="middle" class="box-s">若新卡无匹配 SASS，CUDA Driver 运行时自动对 PTX 做 JIT 编译以实现跨代向后兼容</text>
+
+  <line x1="578" y1="308" x2="610" y2="308" stroke="#059669" stroke-width="2" marker-end="url(#arr-g)" />
+  <line x1="756" y1="308" x2="788" y2="308" stroke="#059669" stroke-width="2" marker-end="url(#arr-g)" />
+  <path d="M 380 276 L 406 276 L 406 308 L 438 308" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#arr-g)" />
+
+  <!-- 链接输出与运行 -->
+  <rect x="964" y="138" width="168" height="234" rx="10" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.8" />
+  <text x="1048" y="172" text-anchor="middle" class="box-t" fill="#B45309">链接器 (ld / link)</text>
+  <text x="1048" y="196" text-anchor="middle" class="box-s">合并 Host .o + Fatbin</text>
+  <text x="1048" y="216" text-anchor="middle" class="box-s">+ libcudart 运行时库</text>
+  <line x1="984" y1="236" x2="1112" y2="236" stroke="#FCD34D" stroke-width="1.4" />
+  <text x="1048" y="264" text-anchor="middle" class="box-t">可执行文件 hello_cuda</text>
+  <text x="1048" y="290" text-anchor="middle" class="box-s">Grid(4) × Block(8)</text>
+  <text x="1048" y="310" text-anchor="middle" class="box-s">32 线程异步并发执行</text>
+  <text x="1048" y="330" text-anchor="middle" class="box-s">cudaDeviceSynchronize()</text>
+  <text x="1048" y="350" text-anchor="middle" class="box-s">刷新设备 printf 缓冲</text>
+
+  <line x1="900" y1="159" x2="960" y2="188" stroke="#2563EB" stroke-width="2" marker-end="url(#arr-b)" />
+  <line x1="908" y1="308" x2="960" y2="288" stroke="#059669" stroke-width="2" marker-end="url(#arr-g)" />
+
+  <!-- 底部注解条 -->
+  <rect x="28" y="452" width="1104" height="62" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2" />
+  <text x="48" y="478" class="box-t">为什么 build_all.py 与 CMake 要按 nvcc 版本自动选架构？</text>
+  <text x="48" y="500" class="sub">CUDA 13+ 已移除 sm_50~sm_70 离线支持并新增 sm_120 (Blackwell)；通过 -gencode=arch=compute_XX,code=sm_XX 可同时兼顾本地执行与 JIT 兼容。</text>
+</svg>

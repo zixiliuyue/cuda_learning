@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 92: CUDA Graph 捕获与消除 CPU Launch Bound — 交互对比</title>
+<link rel="stylesheet" href="../../docs/assets/slides-kit/slides.css" />
+</head>
+<body
+  data-badge="CUDA DAY 92"
+  data-title="CUDA Graph：Stream Capture 与单次 Replay 消除 Launch 开销"
+  data-portal="../../docs/index.html#curriculum"
+>
+  <main class="stage">
+    <section class="slide active" data-title="封面">
+      <div class="slide-body cover">
+        <div class="cover-kicker">day92_cuda_graph/src/main.cu</div>
+        <h1>Kernel 执行只要 1μs，为什么总耗时却要 400μs？<br/>用 CUDA Graph 消灭 CPU Launch Bound</h1>
+        <p class="cover-sub">
+          <code>main.cu</code> 连续执行 <code>GRAPH_STEPS = 80</code> 个小 Kernel（<code>VEC_SIZE = 4096</code>）：<br/>
+          传统循环每次都要经驱动发射 3–10μs；用 <code>cudaStreamBeginCapture</code> 录制成图后，<code>cudaGraphLaunch</code> 一次重放整条链！
+        </p>
+        <div class="cover-pills">
+          <div class="pill">图捕获 <strong>cudaStreamBeginCapture / EndCapture</strong></div>
+          <div class="pill">实例化 <strong>cudaGraphInstantiate</strong></div>
+          <div class="pill">零气泡重放 <strong>cudaGraphLaunch</strong></div>
+        </div>
+        <div><button class="btn btn-primary" onclick="goToSlide(1)">查看时间轴对比 →</button></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="Launch Bound vs Graph Replay 时间轴">
+      <div class="slide-header">
+        <div class="slide-title">1. 交互对比：80 步微秒级 Kernel <span class="rose">逐次发射</span> vs <span class="accent">CUDA Graph 重放</span></div>
+        <span class="slide-tag">Launch Overhead ≈ 5μs &gt; Kernel ≈ 1μs</span>
+      </div>
+      <div class="slide-body">
+        <div class="ctrl-row" style="justify-content:space-between;">
+          <div class="ctrl-row">
+            <button class="pill-tab active" id="btnCgLoop" type="button">传统循环发射 (CPU Launch Bound)</button>
+            <button class="pill-tab" id="btnCgGraph" type="button">CUDA Graph 单次 Replay</button>
+          </div>
+          <span class="txn-badge txn-bad" id="cgBadge">GPU 大量时间在等 CPU 发指令</span>
+        </div>
+
+        <div class="gantt-grid" id="cgGantt"></div>
+
+        <div class="tip-bar" id="cgExplain"></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="静态显存契约与工程注意点">
+      <div class="slide-header">
+        <div class="slide-title">2. CUDA Graph 的三大使用前提与工程契约</div>
+        <span class="slide-tag">day92_cuda_graph · torch.cuda.CUDAGraph</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3><span class="dot dot-amber"></span>必须遵守的静态契约</h3>
+            <ul style="padding-left:18px; font-size:13.5px; line-height:1.85;">
+              <li><strong>显存地址固定：</strong><code>main.cu</code> 使用双指针 ping-pong <code>d_buf_a</code> / <code>d_buf_b</code>，图捕获期间<strong>绝对不能动态 <code>cudaMalloc / cudaFree</code></strong>；</li>
+              <li><strong>控制流静态：</strong>循环次数与分支条件在图里固定（如 Decode 阶段固定 Batch / 桶尺寸捕获多张图，PyTorch 用 <code>bucketing</code> 应对变长输入）；</li>
+              <li><strong>禁止同步操作：</strong>Capture 期间不可在捕获流上调用 <code>cudaDeviceSynchronize</code>。</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-green"></span>大模型推理中的典型应用</h3>
+            <p class="muted">vLLM / TensorRT-LLM 的 Decode 阶段每步只算 1 个 Token，有上百个极轻量的 RMSNorm、RoPE、Residual Add、PagedAttention 小 Kernel。开启 <strong>CUDA Graph</strong> 后能彻底消除 Python/C++ 调度间隙，小 Batch 延迟常能直接降 <strong>30%~50%</strong>！</p>
+          </div>
+        </div>
+        <div style="text-align:center;"><button class="btn" onclick="goToSlide(0)">↺ 回到首页</button></div>
+      </div>
+    </section>
+  </main>
+
+<script src="../../docs/assets/slides-kit/slides.js"></script>
+<script>
+  let cgMode = 'loop';
+  function renderCg() {
+    document.getElementById('btnCgLoop').classList.toggle('active', cgMode === 'loop');
+    document.getElementById('btnCgGraph').classList.toggle('active', cgMode === 'graph');
+
+    const total = 18;
+    const pct = (s, d) => `left:${(s / total) * 100}%; width:${(d / total) * 100}%;`;
+    let lanes = [];
+    if (cgMode === 'loop') {
+      const cpuSegs = [0, 3, 6, 9, 12, 15].map((s, i) => ({ s, d: 2, lbl: `Launch ${i}`, bg: 'var(--rose)', fg: '#fff' }));
+      const gpuSegs = [2, 5, 8, 11, 14, 17].map((s, i) => ({ s, d: 0.9, lbl: `K${i}`, bg: 'var(--cyan)', fg: '#06131c' }));
+      lanes = [
+        { name: 'CPU Driver', segs: cpuSegs },
+        { name: 'GPU Compute', segs: gpuSegs },
+      ];
+      document.getElementById('cgBadge').className = 'txn-badge txn-bad';
+      document.getElementById('cgBadge').textContent = 'Launch 耗时远大于 Kernel 本身！';
+      document.getElementById('cgExplain').innerHTML =
+        '⚠ <strong>CPU Launch Bound：</strong>GPU 算完 <code>K0</code> 后干等 CPU 调驱动发下一个 Kernel，GPU 空隙密布。';
+    } else {
+      lanes = [
+        { name: 'CPU Driver', segs: [{ s: 0, d: 2.2, lbl: 'cudaGraphLaunch(exec)', bg: 'var(--amber)', fg: '#1a0e02' }] },
+        { name: 'GPU Compute', segs: [2.2, 3.2, 4.2, 5.2, 6.2, 7.2].map((s, i) => ({ s, d: 0.9, lbl: `K${i}`, bg: 'var(--green)', fg: '#071202' })) },
+      ];
+      document.getElementById('cgBadge').className = 'txn-badge txn-good';
+      document.getElementById('cgBadge').textContent = '1 次提交 · 零间隔紧贴执行';
+      document.getElementById('cgExplain').innerHTML =
+        '✅ <strong>Graph Replay：</strong>提前把 80 个节点拓扑固化进 <code>cudaGraphExec_t</code>，重放时只需 1 次轻量级驱动调用，GPU 硬件直接背靠背连跑全部节点！';
+    }
+
+    document.getElementById('cgGantt').innerHTML = lanes.map(ln => `
+      <div class="gantt-lane">
+        <div class="gantt-label">${ln.name}</div>
+        <div class="gantt-track">
+          ${ln.segs.map(seg => `<div class="gantt-seg" style="${pct(seg.s, seg.d)} background:${seg.bg}; color:${seg.fg};">${seg.lbl}</div>`).join('')}
+        </div>
+      </div>
+    `).join('');
+  }
+  document.getElementById('btnCgLoop').onclick = () => { cgMode = 'loop'; renderCg(); };
+  document.getElementById('btnCgGraph').onclick = () => { cgMode = 'graph'; renderCg(); };
+  renderCg();
+</script>
+</body>
+</html>

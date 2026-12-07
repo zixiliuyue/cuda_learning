@@ -168,3 +168,10 @@ python coalesced_access.py
 
 - [CUDA C++ Best Practices Guide — Coalesced Access to Global Memory](https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html#coalesced-access-to-global-memory)
 - [CUDA C++ Programming Guide — Device Memory Accesses](https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#device-memory-accesses)
+
+---
+
+## 图解与交互演示
+
+> 🎬 **交互式演示 PPT**：[打开 Day 07 全局内存合并访存与 32B Sector 模拟器](assets/day07_coalesced_access_slides.html)（切换 `stride=1/2/4/8` 与偏移量，实时观察 32B Sector 事务浪费比例）。
+

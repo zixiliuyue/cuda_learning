@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 540" width="1160" height="540">
+  <title>Blelloch 两趟树形 Scan 与单趟 Decoupled Look-back 演进</title>
+  <defs>
+    <style>
+      .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 20px; font-weight: 700; fill: #0F172A; }
+      .sub { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 12.5px; fill: #475569; }
+      .box-t { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13px; font-weight: 700; fill: #1E293B; }
+      .box-s { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 11px; fill: #475569; }
+      .sec-t { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13.5px; font-weight: 700; }
+    </style>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" /></marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" /></marker>
+    <marker id="arr-o" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706" /></marker>
+  </defs>
+
+  <rect width="1160" height="540" fill="#F8FAFC" rx="12" />
+  <text x="28" y="38" class="title">并行前缀和 (Exclusive Scan)：Blelloch 树形两趟 vs Decoupled Look-back（Day 17）</text>
+  <text x="28" y="60" class="sub">对应 day17_scan/src/main.cu：scan_up_sweep_kernel + 根清零 + scan_down_sweep_kernel，以及 CUB/现代单趟跨块扫描演进</text>
+
+  <!-- 左侧：Blelloch Block 内两趟 -->
+  <rect x="28" y="84" width="540" height="378" rx="10" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5" />
+  <text x="46" y="110" class="sec-t" fill="#1D4ED8">1. Block 内 Work-Efficient：Blelloch 两阶段扫描（O(N) 工作量）</text>
+
+  <rect x="46" y="128" width="504" height="104" rx="8" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.4" />
+  <text x="64" y="152" class="box-t" fill="#1E40AF">阶段 A：Up-Sweep（自底向上归约 · stride = 1 → 2 → ... → n/2）</text>
+  <text x="64" y="175" class="box-s">输入示例：[3, 1, 7, 0, 4, 1, 6, 3]</text>
+  <text x="64" y="196" class="box-s">逐层把左孩子和累加进右节点，末尾节点 d_data[n-1] 得到全局总和 25</text>
+  <text x="64" y="216" class="box-s">关键操作：d_data[n - 1] = 0（置零准备做 Exclusive Scan 身份元）</text>
+
+  <line x1="298" y1="232" x2="298" y2="256" stroke="#2563EB" stroke-width="2" marker-end="url(#arr-b)" />
+
+  <rect x="46" y="260" width="504" height="114" rx="8" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.4" />
+  <text x="64" y="284" class="box-t" fill="#1E40AF">阶段 B：Down-Sweep（自顶向下分发 · stride = n/2 → ... → 1）</text>
+  <text x="64" y="307" class="box-s">对每个内部节点对 (L, R)：t = d[L]; d[L] = d[R]; d[R] += t;</text>
+  <text x="64" y="328" class="box-s">把“来自左侧所有祖先的前缀和”一路下传到叶子</text>
+  <text x="64" y="349" class="box-s">最终 Exclusive 结果：[0, 3, 4, 11, 11, 15, 16, 22] ✅</text>
+
+  <rect x="46" y="388" width="504" height="58" rx="8" fill="#FFFFFF" stroke="#93C5FD" stroke-dasharray="4 3" stroke-width="1.2" />
+  <text x="298" y="412" text-anchor="middle" class="box-t">注意 Bank Conflict 细节</text>
+  <text x="298" y="432" text-anchor="middle" class="box-s">共享内存大步长访问需加偏移宏 CONFLICT_FREE_OFFSET(idx) = idx &gt;&gt; 5</text>
+
+  <!-- 右侧：跨 Block 扫描演进 -->
+  <rect x="594" y="84" width="538" height="378" rx="10" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.5" />
+  <text x="612" y="110" class="sec-t" fill="#047857">2. 跨百万元素（多 Block）：三趟 vs Decoupled Look-back 单趟</text>
+
+  <rect x="612" y="128" width="502" height="118" rx="8" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.4" />
+  <text x="630" y="152" class="box-t" fill="#B45309">传统三趟法（Reduce-Then-Scan，读写 Global Mem 3 次）</text>
+  <text x="630" y="175" class="box-s">Pass 1：各 Block 算局部和存入 block_sums[]</text>
+  <text x="630" y="195" class="box-s">Pass 2：单 Block 对 block_sums[] 做 Scan 得到块前缀基址</text>
+  <text x="630" y="215" class="box-s">Pass 3：各 Block 把块前缀基址加回自身每个元素（额外 2 次全局搬运）</text>
+
+  <line x1="863" y1="246" x2="863" y2="270" stroke="#059669" stroke-width="2" marker-end="url(#arr-g)" />
+
+  <rect x="612" y="274" width="502" height="172" rx="8" fill="#FFFFFF" stroke="#059669" stroke-width="1.6" />
+  <text x="630" y="298" class="box-t" fill="#065F46">CUB / Thrust 现代方案：Decoupled Look-back（单趟仅 1 次读写）</text>
+  <text x="630" y="322" class="box-s">每个 Block 维护 3 态描述符：X (Invalid) → A (Aggregate 局部和) → P (Inclusive 前缀和)</text>
+  <text x="630" y="344" class="box-s">1. Block i 算完自身局部和立即发布状态 A（不等待前驱）</text>
+  <text x="630" y="365" class="box-s">2. 往前窥视 Block i-1, i-2 ...：</text>
+  <text x="630" y="385" class="box-s">   • 看到状态 A：累加其局部和并继续向左看</text>
+  <text x="630" y="405" class="box-s">   • 看到状态 P：加上它的完整前缀和立即停止！写入自身 P 后加到本块元素</text>
+  <text x="630" y="427" class="box-s" fill="#047857">成效：Global Memory 流量减半，几乎打满显存理论带宽</text>
+
+  <rect x="28" y="478" width="1104" height="44" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2" />
+  <text x="580" y="505" text-anchor="middle" class="box-t">Scan 核心地位：Stream Compaction（稀疏过滤）、Radix Sort（Day 16）、动态内存分配等不规则并行算法的基础原语</text>
+</svg>

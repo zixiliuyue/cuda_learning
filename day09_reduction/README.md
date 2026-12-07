@@ -173,3 +173,10 @@ python reduction.py
 
 - [NVIDIA — Optimizing Parallel Reduction in CUDA (Mark Harris)](https://developer.download.nvidia.com/assets/cuda/files/reduction.pdf)
 - [CUDA C++ Programming Guide — Warp Shuffle Functions](https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#warp-shuffle-functions)
+
+---
+
+## 图解与交互演示
+
+> 🎬 **交互式演示 PPT**：[打开 Day 09 并行树形归约与 Warp Shuffle 步进演示](assets/day09_reduction_slides.html)（逐步演练 `s = 4 → 2 → 1` 折半累加与 `__shfl_down_sync` 寄存器通信）。
+

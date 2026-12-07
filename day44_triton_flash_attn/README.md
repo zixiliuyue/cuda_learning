@@ -148,3 +148,10 @@ cd day44_triton_flash_attn
 - [Triton 官方教程 — Fused Attention](https://triton-lang.org/main/getting-started/tutorials/06-fused-attention.html)
 - [FlashAttention 论文（Dao et al., 2022）](https://arxiv.org/abs/2205.14135)
 - 对照本仓库 Day31（CUDA 手写 Flash Attention）
+
+---
+
+## 图解与交互演示
+
+> 🎬 **交互式演示 PPT**：[打开 FlashAttention CUDA vs Triton 对比与 Online Softmax 演示](../day31_flash_attention/assets/day31_flash_attention_slides.html#slide=4)（含 K/V Tile 分块步进与 `alpha` 重缩放动画）。
+

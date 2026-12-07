@@ -48,6 +48,7 @@
 ### Day 44: Triton Flash Attention
 - **目标**: 用 Triton 实现 tiled + online softmax 注意力，体会比 CUDA 手写简洁多少
 - **实战**: Triton Flash Attention，对照 Day31
+- **交互图解**: [🎬 FlashAttention CUDA vs Triton 对比与 Online Softmax 演示](../../day31_flash_attention/assets/day31_flash_attention_slides.html#slide=4)
 
 ### Day 45: 算子融合进阶 — Fused MLP / GELU+Linear
 - **目标**: 理解 Transformer FFN 中的融合机会，减少中间张量落地
@@ -75,14 +76,18 @@
 ### Day 49: KV Cache 原理与实现
 - **目标**: 理解自回归生成为何需要 KV Cache，如何避免重复计算
 - **实战**: 带 KV Cache 的逐 token 生成
+- **交互图解**: [🎬 Day 49 KV Cache 增量 Decode 步进演示](../../day49_kv_cache/assets/day49_kv_cache_slides.html)
 
 ### Day 50: PagedAttention（vLLM 核心思想）
 - **目标**: 理解 KV Cache 显存碎片问题与分页管理
 - **实战**: 简化版分页 KV Cache 管理器
+- **交互图解**: [🎬 Day 50 PagedAttention 物理块池分配模拟器](../../day50_paged_attention/assets/day50_paged_attention_slides.html)
 
 ### Day 51: Continuous / Dynamic Batching
 - **目标**: 理解变长请求如何动态组批以提升吞吐
 - **实战**: 请求调度 + 动态批处理模拟
+
+![Static Batching vs Continuous Batching 迭代级调度](../../day51_dynamic_batching/assets/continuous_batching.svg)
 
 ### Day 52: 采样与解码策略
 - **目标**: 实现 greedy / top-k / top-p / temperature 采样
@@ -99,6 +104,8 @@
 ### Day 55: 投机解码（Speculative Decoding）入门
 - **目标**: 理解小模型草稿 + 大模型验证的加速原理
 - **实战**: 简化投机解码流程
+
+![投机解码流程与无偏拒绝采样](../../day55_speculative_decoding/assets/speculative_decoding.svg)
 
 ### Day 56: 推理服务化 — 并发调度与低延迟
 - **目标**: 理解 serving 的请求队列、批处理、延迟/吞吐权衡
@@ -121,6 +128,8 @@
 
 ### Day 59: 量化基础 — 对称/非对称、per-tensor/per-channel
 - **实战**: 手写量化/反量化 kernel
+
+![定点量化原理与离群值隔离对比](../../day59_quant_basics/assets/quantization_overview.svg)
 
 ### Day 60: PTQ 训练后量化 + 校准
 - **实战**: INT8 校准 + 精度评估
@@ -158,6 +167,7 @@
 
 ### Day 69: ZeRO-1/2/3 显存优化
 - **实战**: DeepSpeed ZeRO 实操（原理 + 配置）
+- **交互图解**: [🎬 Day 69 ZeRO-1/2/3 显存切分交互计算器](../../day69_zero/assets/day69_zero_slides.html)
 
 ### Day 70: 张量并行（Tensor Parallel）
 - **实战**: 手写 Column/Row 并行 Linear
@@ -173,6 +183,7 @@
 
 ### Day 74: 混合并行（3D 并行）
 - **实战**: 组合 DP + TP + PP
+- **交互图解**: [🎬 Day 74 3D 混合并行拓扑映射与 1F1B 气泡演示](../../day74_3d_parallel/assets/day74_3d_parallel_slides.html)
 
 ### Day 75: 梯度检查点 / 激活重计算
 - **实战**: 显存换算力
@@ -200,6 +211,7 @@
 
 ### Day 81: NCCL 通信算法 — Ring / Tree AllReduce
 - **实战**: 手写 Ring AllReduce 模拟
+- **交互图解**: [🎬 Day 81 Ring AllReduce 两阶段环形动画](../../day81_nccl_algorithms/assets/day81_nccl_algorithms_slides.html)
 
 ### Day 82: NVLink / RDMA / GPUDirect 原理
 - **实战**: 带宽拓扑测量
@@ -212,6 +224,10 @@
 
 ### Day 85: 存储 — 并行文件系统 / 小文件 / 数据加载瓶颈
 - **实战**: 数据 pipeline 优化
+
+![大模型训练存储治理、Prefetch 与 Checkpoint GDS 路径](../../day85_storage/assets/checkpoint_and_gds_io.svg)
+
+![现代大模型训练海量数据读取全景架构](../../day02_vector_add/assets/llm_data_pipeline.svg)
 
 ### Day 86: GPUDirect Storage 原理
 - **实战**: IO 路径分析（原理为主）
@@ -237,10 +253,12 @@
 ### Day 91: Tensor Core (`wmma`) 与 `cp.async` 双缓冲 GEMM
 - **目标**: 掌握 `nvcuda::wmma` 硬件矩阵乘与 Ampere `cp.async` 2-stage 软件流水线
 - **实战**: 同场对比标量分块 / WMMA 基础版 / `cp.async` 双缓冲版（`day91_tensor_core_wmma/src/main.cu`）
+- **交互图解**: [🎬 Day 91 Tensor Core WMMA 与 cp.async 双缓冲流水演示](../../day91_tensor_core_wmma/assets/day91_wmma_cpasync_slides.html)
 
 ### Day 92: CUDA Graph 捕获与重放
 - **目标**: 理解并消除 LLM Decode 阶段碎小 Kernel 的 CPU Launch Overhead，掌握动态 Shape 分桶思路
 - **实战**: `cudaStreamBeginCapture` 捕获 80 步小 Kernel 链并一次 `cudaGraphLaunch` 重放
+- **交互图解**: [🎬 Day 92 CUDA Graph 捕获与重放时间轴对比](../../day92_cuda_graph/assets/day92_cuda_graph_slides.html)
 
 ### Day 93: AI 代码审阅与排错靶场（Code Review Lab）
 - **目标**: 识别 AI 写 CUDA 时高频出现的分支 `__syncthreads()` 死锁、写竞态、尾部越界与 `float4` 未对齐问题
@@ -249,6 +267,7 @@
 ### Day 94: PagedAttention 原生 CUDA Decode Kernel
 - **目标**: 将 Day 31 Online Softmax 与 Day 50 `block_tables` 分页池融合为真正的 GPU Decode 算子
 - **实战**: 乱序分配物理块 + Warp 洗牌归约点积 + CPU 两遍 Softmax 参考校验
+- **交互图解**: [🎬 Day 94 原生 CUDA PagedAttention Kernel 追踪演示](../../day94_paged_attention_cuda/assets/day94_paged_attention_slides.html)
 
 ---
 

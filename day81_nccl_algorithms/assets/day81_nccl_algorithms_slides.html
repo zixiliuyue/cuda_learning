@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 81: NCCL Ring AllReduce 与 Alpha-Beta 算法推导 — 交互动画</title>
+<link rel="stylesheet" href="../../docs/assets/slides-kit/slides.css" />
+<style>
+  .ring-ranks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .rank-box {
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-inset);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .chunk {
+    padding: 5px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .chunk.reduced { background: var(--cyan-soft); border-color: var(--cyan); font-weight: 700; }
+  .chunk.final { background: var(--green-soft); border-color: var(--green); font-weight: 800; }
+</style>
+</head>
+<body
+  data-badge="CUDA DAY 81"
+  data-title="NCCL Ring AllReduce：Scatter-Reduce + AllGather 两阶段剖析"
+  data-portal="../../docs/index.html#curriculum"
+>
+  <main class="stage">
+    <section class="slide active" data-title="封面">
+      <div class="slide-body cover">
+        <div class="cover-kicker">day81_nccl_algorithms/python/nccl_algorithms.py</div>
+        <h1>为什么 Ring AllReduce 能做到带宽最优？<br/>Scatter-Reduce 与 AllGather 两阶段动画拆解</h1>
+        <p class="cover-sub">
+          对应 <code>naive_allreduce</code>、<code>ring_allreduce</code> 与 <code>tree_allreduce</code>：<br/>
+          将向量切成 <code>N</code> 份环形接力，每卡只发收 <code>2·(N-1)/N · D ≈ 2D</code>，通信总量与卡数 <code>N</code> 无关！
+        </p>
+        <div class="cover-pills">
+          <div class="pill">阶段 1 <strong>Scatter-Reduce (N-1 步)</strong></div>
+          <div class="pill">阶段 2 <strong>AllGather (N-1 步)</strong></div>
+          <div class="pill">Tree vs Ring <strong>延迟 O(log N) vs 带宽 2D</strong></div>
+        </div>
+        <div><button class="btn btn-primary" onclick="goToSlide(1)">进入 Ring 步进动画 →</button></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="Ring AllReduce 两阶段动画">
+      <div class="slide-header">
+        <div class="slide-title">1. 交互演练：4 卡环形接力完成 4 块梯度归约（共 <span class="accent">2×(4-1) = 6 步</span>）</div>
+        <span class="slide-tag">N = 4 Ranks · 环形传输 (r → (r+1)%4)</span>
+      </div>
+      <div class="slide-body">
+        <div class="ctrl-row" style="justify-content:space-between;">
+          <div class="ctrl-row">
+            <button class="btn btn-primary" id="btnRingNext" type="button">下一步环形传递 →</button>
+            <button class="btn" id="btnRingReset" type="button">↺ 重置初始分片</button>
+          </div>
+          <span class="txn-badge txn-good" id="ringStepBadge">初始状态（Step 0 / 6）</span>
+        </div>
+
+        <div class="ring-ranks" id="ringRanksGrid"></div>
+
+        <div class="formula-box" id="ringExplainBox" style="font-size:13px;"></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="Alpha-Beta 模型与 Tree vs Ring">
+      <div class="slide-header">
+        <div class="slide-title">2. <code>Alpha-Beta</code> 耗时模型：小包选 <span class="cyan">Tree</span>，大包选 <span class="accent">Ring</span></div>
+        <span class="slide-tag">T = α·steps + β·bytes</span>
+      </div>
+      <div class="slide-body">
+        <div class="card">
+          <table class="data-table">
+            <thead><tr><th>算法</th><th>步数（延迟项 α）</th><th>单卡发送总量（带宽项 β）</th><th>适用场景</th></tr></thead>
+            <tbody>
+              <tr><td>朴素 Gather+Bcast</td><td>2 步（单点瓶颈）</td><td><code>(N - 1) · D</code></td><td>N 增大即严重拥塞，不可扩展</td></tr>
+              <tr><td><strong>Ring AllReduce</strong></td><td><code>2(N - 1)</code></td><td><code>2(N - 1)/N · D ≈ 2D</code></td><td><strong>大张量 / LLM 梯度同步</strong>（带宽打满，与 N 无关）</td></tr>
+              <tr><td><strong>Tree AllReduce</strong></td><td><code>2 · log₂(N)</code></td><td><code>≈ 2D</code>（树根/内部并发）</td><td><strong>超大规模集群 + 中小消息</strong>（延迟对数级收敛）</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="tip-bar">💡 <strong>NCCL 运行时策略：</strong>NCCL 会根据当前节点拓扑（NVLink / IB / PCIe）与消息大小 <code>D</code> 自动切换 Ring、Tree 或 NVLS（NVSwitch 硬件组播）协议。</div>
+        <div style="text-align:center;"><button class="btn" onclick="goToSlide(0)">↺ 回到首页</button></div>
+      </div>
+    </section>
+  </main>
+
+<script src="../../docs/assets/slides-kit/slides.js"></script>
+<script>
+  // 4 个 Rank 初始各自拥有 4 个 Chunk：Rank r 的 Chunk c 初始为 r+1（目标全和 1+2+3+4 = 10）
+  const N = 4;
+  let step = 0; // 0..6
+  let stateMat = [];
+  let doneMask = []; // 标记哪些 (rank, chunk) 已聚齐全部 4 卡之和
+
+  function resetRing() {
+    step = 0;
+    stateMat = Array.from({ length: N }, (_, r) => Array.from({ length: N }, () => `${r + 1}`));
+    doneMask = Array.from({ length: N }, () => Array(N).fill(false));
+    renderRing();
+  }
+
+  function advanceRing() {
+    if (step >= 2 * (N - 1)) return;
+    if (step < N - 1) {
+      // Phase 1: Scatter-Reduce — 第 s 步 rank r 发送 chunk (r - s + N) % N 给 (r+1)%N 做累加
+      const s = step;
+      const nextMat = stateMat.map(row => [...row]);
+      for (let r = 0; r < N; r++) {
+        const sendChunk = (r - s + N) % N;
+        const dst = (r + 1) % N;
+        nextMat[dst][sendChunk] = stateMat[dst][sendChunk] + '+' + stateMat[r][sendChunk];
+        if (s === N - 2) doneMask[dst][sendChunk] = true;
+      }
+      stateMat = nextMat;
+    } else {
+      // Phase 2: AllGather — 第 s 步 rank r 把自己已归约好的块广播接力一跳
+      const s = step - (N - 1);
+      const nextMat = stateMat.map(row => [...row]);
+      for (let r = 0; r < N; r++) {
+        const sendChunk = (r - s + 1 + N) % N;
+        const dst = (r + 1) % N;
+        nextMat[dst][sendChunk] = stateMat[r][sendChunk];
+        doneMask[dst][sendChunk] = true;
+      }
+      stateMat = nextMat;
+    }
+    step++;
+    renderRing();
+  }
+
+  function renderRing() {
+    const badge = document.getElementById('ringStepBadge');
+    const exp = document.getElementById('ringExplainBox');
+    if (step === 0) {
+      badge.textContent = '初始状态（Step 0 / 6）';
+      exp.innerHTML = '每张卡都把梯度切成 4 份 Chunk[0..3]。第 1 阶段（Step 1~3）做 <strong>Scatter-Reduce</strong>，让每张卡各自负责归约 1 份完整和。';
+    } else if (step <= N - 1) {
+      badge.textContent = `Phase 1: Scatter-Reduce (${step} / 3)`;
+      exp.innerHTML = step < N - 1
+        ? `Scatter-Reduce 第 ${step} 步：每张卡同时向下一跳发送 1/4 数据并累加。全部 4 条链路<strong>同时全双工满载</strong>！`
+        : `✅ Scatter-Reduce 完成！每张卡恰好各自聚齐了 1 份完整和（绿色 <code>10</code>），下面进入 Phase 2 <strong>AllGather</strong> 接力广播。`;
+    } else {
+      badge.textContent = `Phase 2: AllGather (${step - (N - 1)} / 3)`;
+      exp.innerHTML = step < 2 * (N - 1)
+        ? `AllGather 第 ${step - (N - 1)} 步：每张卡把已完备的绿色结果块直接接力覆盖给下一跳（不再做加法）。`
+        : `🎉 AllGather 完成！4 张卡都拿到了完整的 <code>[10, 10, 10, 10]</code>。每张卡累计发送量仅为 <code>6 × (D/4) = 1.5D</code>！`;
+    }
+
+    document.getElementById('ringRanksGrid').innerHTML = stateMat.map((row, r) => `
+      <div class="rank-box">
+        <div style="font-weight:800;font-size:13px;color:var(--cyan);">Rank ${r} → Rank ${(r + 1) % N}</div>
+        ${row.map((expr, c) => {
+          const isFinal = doneMask[r][c];
+          const isReduced = !isFinal && expr.includes('+');
+          const sumVal = expr.split('+').reduce((a, b) => a + Number(b), 0);
+          return `<div class="chunk ${isFinal ? 'final' : isReduced ? 'reduced' : ''}"><span>C${c}</span><span>${isFinal ? `SUM=${sumVal} ✅` : expr}</span></div>`;
+        }).join('')}
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('btnRingNext').onclick = advanceRing;
+  document.getElementById('btnRingReset').onclick = resetRing;
+  resetRing();
+</script>
+</body>
+</html>

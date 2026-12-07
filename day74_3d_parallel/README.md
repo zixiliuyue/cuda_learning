@@ -121,3 +121,10 @@ cd day74_3d_parallel
 - [Megatron-LM 3D 并行](https://arxiv.org/abs/2104.04473)
 - [DeepSpeed 3D Parallelism](https://www.deepspeed.ai/tutorials/pipeline/)
 - [Efficient Large-Scale Training 综述](https://arxiv.org/abs/2205.05198)
+
+---
+
+## 图解与交互演示
+
+> 🎬 **交互式演示 PPT**：[打开 Day 74 3D 混合并行拓扑映射与 1F1B 气泡演示](assets/day74_3d_parallel_slides.html)（可交互切换 8 GPU 的 `(dp, tp, pp)` 拓扑组合并理解 `TP → PP → DP` 排序法则）。
+

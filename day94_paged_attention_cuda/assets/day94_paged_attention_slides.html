@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 94: 原生 CUDA PagedAttention Decode Kernel — 交互解剖</title>
+<link rel="stylesheet" href="../../docs/assets/slides-kit/slides.css" />
+</head>
+<body
+  data-badge="CUDA DAY 94"
+  data-title="原生 CUDA PagedAttention Decode 算子：页表寻址 + Warp Online Softmax"
+  data-portal="../../docs/index.html#curriculum"
+>
+  <main class="stage">
+    <section class="slide active" data-title="封面">
+      <div class="slide-body cover">
+        <div class="cover-kicker">day94_paged_attention_cuda/src/main.cu</div>
+        <h1>从 Python 概念走向工业级原生 CUDA 算子<br/>PagedAttention Decode Kernel 全链路拆解</h1>
+        <p class="cover-sub">
+          对应 <code>paged_attention_decode_kernel</code>（<code>grid(NUM_HEADS=4, BATCH_SIZE=4)</code>，<code>block(32, 1)</code> 单 Warp）：<br/>
+          每个 Warp 负责 1 条序列的 1 个 Head，查 <code>d_block_tables</code> 逐块遍历非连续物理块并完成 Warp Online Softmax！
+        </p>
+        <div class="cover-pills">
+          <div class="pill">线程映射 <strong>1 Warp (32 lanes) → (head, seq)</strong></div>
+          <div class="pill">向量划分 <strong>HEAD_DIM=64 → 每 lane 2 维 (d, d+32)</strong></div>
+          <div class="pill">单遍融合 <strong>页表寻址 + Q·Kᵀ + Online Softmax + V</strong></div>
+        </div>
+        <div><button class="btn btn-primary" onclick="goToSlide(1)">进入序列页表与 Warp 追踪器 →</button></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="序列页表与 Warp 执行追踪器">
+      <div class="slide-header">
+        <div class="slide-title">1. 交互追踪：选择 Batch 序列，观察 <span class="cyan">d_block_tables</span> 与 Warp 分工</div>
+        <span class="slide-tag">KV_BLOCK_SIZE = 8 · HEAD_DIM = 64 · NUM_PHYS_BLOCKS = 32</span>
+      </div>
+      <div class="slide-body">
+        <div class="ctrl-row" style="justify-content:space-between;">
+          <div class="ctrl-row">
+            <button class="pill-tab active" data-seq="0" type="button">Seq 0 (len=19)</button>
+            <button class="pill-tab" data-seq="1" type="button">Seq 1 (len=35)</button>
+            <button class="pill-tab" data-seq="2" type="button">Seq 2 (len=7)</button>
+            <button class="pill-tab" data-seq="3" type="button">Seq 3 (len=42)</button>
+          </div>
+          <span class="txn-badge txn-good" id="paSeqBadge">物理块数：3 块</span>
+        </div>
+
+        <div class="grid-2-asym">
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>该序列命中的物理块链</h3>
+            <div id="paChainBox" style="display:flex; flex-direction:column; gap:8px;"></div>
+            <div class="formula-box" id="paLookupBox" style="font-size:12px;"></div>
+          </div>
+
+          <div class="card">
+            <h3><span class="dot dot-green"></span>单 Warp（32 Lanes）算子融合执行流水</h3>
+            <ol style="padding-left:18px; font-size:13px; line-height:1.8;">
+              <li><strong>网格定位：</strong><code>head = blockIdx.x</code>，<code>seq = blockIdx.y</code>，<code>lane = threadIdx.x (0..31)</code>；</li>
+              <li><strong>寄存器驻留 Q：</strong>仅需 2 个 float！<code>q0 = Q[lane]</code>，<code>q1 = Q[lane + 32]</code>（覆盖 <code>HEAD_DIM=64</code>）；</li>
+              <li><strong>查页表遍历：</strong>对 <code>t = 0 .. context_len - 1</code>，算逻辑块 <code>lb = t / 8</code>、块内偏移 <code>bo = t % 8</code>，查 <code>pb = d_block_tables[seq * 8 + lb]</code>；</li>
+              <li><strong>Warp 内点积归约：</strong>算部分点积后通过 5 步 <code>__shfl_down_sync(0xFFFFFFFF, dot, offset)</code> 聚到 <code>lane 0</code>，再 <code>__shfl_sync(..., 0)</code> 广播；</li>
+              <li><strong>Online Softmax 累加 V：</strong>用 <code>alpha = expf(m - m_new)</code> 重缩放每 lane 持有的 <code>acc0, acc1</code>，最后 <code>acc / l</code> 合并写回！</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="94天课程完整闭环总结">
+      <div class="slide-header">
+        <div class="slide-title">2. 从 Day 03 到 Day 94：GPU 并行思想的完整闭环</div>
+        <span class="slide-tag">day03 → day09 → day31 → day50 → day94</span>
+      </div>
+      <div class="slide-body">
+        <div class="card">
+          <table class="data-table">
+            <thead><tr><th>在 Day 94 出现的底层技术</th><th>首次学习出处</th><th>在 PagedAttention Kernel 中的作用</th></tr></thead>
+            <tbody>
+              <tr><td>多维索引与行优先偏移</td><td><strong>Day 03</strong>（矩阵加法）</td><td>映射 <code>(seq, head)</code> 与 5D 物理池偏移</td></tr>
+              <tr><td><code>__shfl_down_sync</code> 寄存器归约</td><td><strong>Day 09</strong>（并行归约）</td><td>零 Shared Memory 完成 64 维 <code>Q·Kᵀ</code> 点积求和</td></tr>
+              <tr><td>Online Softmax (<code>m, l, alpha</code>)</td><td><strong>Day 31 / 44</strong>（FlashAttention）</td><td>单遍流式扫描非连续 KV 块，不落盘中间分数</td></tr>
+              <tr><td>页表 <code>d_block_tables</code></td><td><strong>Day 50</strong>（PagedAttention）</td><td>消除连续预分配显存碎片，实现动态序列拼接</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="text-align:center;"><button class="btn" onclick="goToSlide(0)">↺ 回到首页</button></div>
+      </div>
+    </section>
+  </main>
+
+<script src="../../docs/assets/slides-kit/slides.js"></script>
+<script>
+  // 真实对齐 main.cu 中的 h_context_lens[4] = {19, 35, 7, 42} 与 KV_BLOCK_SIZE = 8
+  const SEQS = [
+    { len: 19, blocks: [3, 11, 20] },
+    { len: 35, blocks: [1, 7, 14, 22, 29] },
+    { len: 7, blocks: [5] },
+    { len: 42, blocks: [2, 8, 12, 17, 25, 31] },
+  ];
+  let curSeq = 0;
+
+  function renderPa() {
+    document.querySelectorAll('[data-seq]').forEach(b => b.classList.toggle('active', Number(b.dataset.seq) === curSeq));
+    const info = SEQS[curSeq];
+    document.getElementById('paSeqBadge').textContent = `context_len=${info.len} · 占用 ${info.blocks.length} 个物理块`;
+
+    document.getElementById('paChainBox').innerHTML = info.blocks.map((pb, lb) => {
+      const startTok = lb * 8;
+      const endTok = Math.min(info.len - 1, startTok + 7);
+      const valid = endTok - startTok + 1;
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:7px;background:var(--bg-inset);border:1px solid var(--border);font-family:var(--mono);font-size:12px;">
+          <span>逻辑块 lb=${lb} (Token ${startTok}..${endTok})</span>
+          <strong style="color:var(--green);">→ Phys Block #${pb} (${valid}/8 槽)</strong>
+        </div>
+      `;
+    }).join('');
+
+    const lastTok = info.len - 1;
+    const lastLb = Math.floor(lastTok / 8);
+    const lastBo = lastTok % 8;
+    const lastPb = info.blocks[lastLb];
+    document.getElementById('paLookupBox').innerHTML =
+      `示例寻址最后一个 Token <code>t=${lastTok}</code>：lb = ${lastTok}/8 = ${lastLb}, bo = ${lastTok}%8 = ${lastBo} → 查表得物理块 <code>pb = ${lastPb}</code>`;
+  }
+
+  document.querySelectorAll('[data-seq]').forEach(b => b.onclick = () => { curSeq = Number(b.dataset.seq); renderPa(); });
+  renderPa();
+</script>
+</body>
+</html>

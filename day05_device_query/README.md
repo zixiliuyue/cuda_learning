@@ -58,3 +58,10 @@ cd day05_device_query
 1. **扩展基准数据档位**：修改 `sizes_mb[]` 数组（如新增 4、2048 MB），观察小数据下 H2D/D2H 带宽偏低（固定启动开销占比大）、大数据下带宽趋于饱和的现象。
 2. **计算带宽利用率**：在带宽测试中把实测的「设备内拷贝带宽」与 `print_device_details` 算出的「理论显存带宽」相除，打印出带宽利用率百分比，评估访存效率。
 3. **改进带宽测试 Kernel**：让 `bandwidth_test_kernel` 采用 grid-stride loop（每个线程处理多个元素），或改用 `float4` 向量化访问，对比设备内拷贝带宽是否提升。
+
+---
+
+## 架构图解
+
+![GPU 硬件存储层次与带宽阶梯](assets/gpu_architecture_hierarchy.svg)
+

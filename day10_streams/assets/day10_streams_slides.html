@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 10: CUDA 流异步并发与硬件拷贝引擎重叠 — 交互时间轴</title>
+<link rel="stylesheet" href="../../docs/assets/slides-kit/slides.css" />
+</head>
+<body
+  data-badge="CUDA DAY 10"
+  data-title="CUDA Streams：异步拷贝与计算流重叠流水线"
+  data-portal="../../docs/index.html#curriculum"
+>
+  <main class="stage">
+    <section class="slide active" data-title="封面">
+      <div class="slide-body cover">
+        <div class="cover-kicker">day10_streams/src/main.cu</div>
+        <h1>从串行等待到异步流水线重叠<br/>CUDA Streams 与 Pinned Memory 硬件引擎图解</h1>
+        <p class="cover-sub">
+          <code>main.cu</code> 将 400 万元素拆成 <code>NUM_SEGMENTS = 4</code> 段，配合 <code>cudaMallocHost</code> 锁页内存与 <code>cudaMemcpyAsync</code>；<br/>
+          让 PCIe 拷贝引擎（Copy Engine）与 GPU 计算引擎（Compute Engine）同时干活！
+        </p>
+        <div class="cover-pills">
+          <div class="pill">锁页内存 <strong>cudaMallocHost</strong></div>
+          <div class="pill">异步拷贝 <strong>cudaMemcpyAsync</strong></div>
+          <div class="pill">流数切分 <strong>NUM_SEGMENTS = 4</strong></div>
+        </div>
+        <div><button class="btn btn-primary" onclick="goToSlide(1)">进入流并发甘特图 →</button></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="硬件引擎并发原理">
+      <div class="slide-header">
+        <div class="slide-title">1. 实现流重叠的两个硬前置条件</div>
+        <span class="slide-tag">Copy Engine × Compute Engine</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>前提 1：必须使用 Pinned Memory（<code>cudaMallocHost</code>）</h3>
+            <p class="muted">若使用普通 <code>malloc</code>，驱动为了防操作系统换页必须同步中转 Bounce Buffer，<code>cudaMemcpyAsync</code> 会<strong>静默退化为同步阻塞</strong>，彻底丧失并发能力。</p>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-amber"></span>前提 2：绝对不能依赖 Default Stream 0</h3>
+            <p class="muted">传统默认流（Stream 0）具有<strong>全局隐式同步语义</strong>：它会等前面所有流干完再开始，后续其他流也得等它干完。多流并发必须显式 <code>cudaStreamCreate(&amp;streams[i])</code>！</p>
+          </div>
+        </div>
+        <div class="tip-bar">📌 <strong>口诀：</strong>同流内严格按 FIFO 顺序执行（先 H2D → 再 Kernel → 再 D2H）；不同非默认流之间互不阻塞，可被硬件的 Copy Engine 与 SM 并发调度。</div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="交互甘特图对比">
+      <div class="slide-header">
+        <div class="slide-title">2. 交互对比：<span class="rose">默认流串行</span> vs <span class="accent">4 流异步流水线重叠</span></div>
+        <span class="slide-tag">每段耗时设 H2D=1, Kernel=1, D2H=1</span>
+      </div>
+      <div class="slide-body">
+        <div class="ctrl-row" style="justify-content:space-between;">
+          <div class="ctrl-row">
+            <button class="pill-tab active" id="btnModeSerial" type="button">默认流串行（共 12 拍）</button>
+            <button class="pill-tab" id="btnModeStream" type="button">4 流异步重叠（共 6 拍 · 2.0× 加速）</button>
+          </div>
+          <span class="txn-badge txn-bad" id="streamBadge">总耗时：12 单位（硬件空闲率高）</span>
+        </div>
+
+        <div class="gantt-grid" id="ganttContainer"></div>
+
+        <div class="formula-box" id="streamExplain" style="font-size:13px;"></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="流间同步与常见陷阱">
+      <div class="slide-header">
+        <div class="slide-title">3. 多流实战：局部同步 <code>cudaStreamWaitEvent</code> 与 4 个坑</div>
+        <span class="slide-tag">day10_streams</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3><span class="dot dot-green"></span>推荐的细粒度同步模式</h3>
+            <div class="code-block" style="font-size:12px;">
+              // Stream A 打点，Stream B 在 GPU 侧等待，不卡死 CPU<br/>
+              cudaEventRecord(ev, streamA);<br/>
+              cudaStreamWaitEvent(streamB, ev, 0);
+            </div>
+            <p class="muted">少用重武器 <code>cudaDeviceSynchronize()</code>，按需用 <code>cudaStreamSynchronize(stream[i])</code> 或 Event 串起前后依赖。</p>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-rose"></span>最容易让并发“假重叠”的 4 个陷阱</h3>
+            <ul style="padding-left:18px; font-size:13.5px; line-height:1.8;">
+              <li>混用了普通 <code>malloc</code> 而没用 <code>cudaMallocHost</code>；</li>
+              <li>在多流之间夹杂了一次 <code>printf</code> 或未指定流的同步拷贝；</li>
+              <li>某个 Kernel 吃满了整卡 SM，导致其他流 Kernel 无资源可用；</li>
+              <li>全用 <strong>breadth-first</strong>（先发所有 H2D 再发所有 Kernel）通常比 depth-first 更容易让旧架构避免阻塞。</li>
+            </ul>
+          </div>
+        </div>
+        <div style="text-align:center;"><button class="btn" onclick="goToSlide(0)">↺ 回到首页</button></div>
+      </div>
+    </section>
+  </main>
+
+<script src="../../docs/assets/slides-kit/slides.js"></script>
+<script>
+  const ganttContainer = document.getElementById('ganttContainer');
+  const streamBadge = document.getElementById('streamBadge');
+  const streamExplain = document.getElementById('streamExplain');
+  let mode = 'serial';
+
+  function renderGantt() {
+    document.getElementById('btnModeSerial').classList.toggle('active', mode === 'serial');
+    document.getElementById('btnModeStream').classList.toggle('active', mode === 'stream');
+
+    const totalTicks = 12;
+    const pct = (start, dur) => `left:${(start / totalTicks) * 100}%; width:${(dur / totalTicks) * 100}%;`;
+
+    let lanes = [];
+    if (mode === 'serial') {
+      const h2dSegs = [0, 1, 2, 3].map(i => ({ s: i * 3, d: 1, lbl: `H2D ${i}`, bg: 'var(--cyan)', fg: '#06131c' }));
+      const kSegs = [0, 1, 2, 3].map(i => ({ s: i * 3 + 1, d: 1, lbl: `K ${i}`, bg: 'var(--green)', fg: '#071202' }));
+      const d2hSegs = [0, 1, 2, 3].map(i => ({ s: i * 3 + 2, d: 1, lbl: `D2H ${i}`, bg: 'var(--amber)', fg: '#1a0e02' }));
+      lanes = [
+        { name: 'Copy H2D', segs: h2dSegs },
+        { name: 'SM Compute', segs: kSegs },
+        { name: 'Copy D2H', segs: d2hSegs },
+      ];
+      streamBadge.className = 'txn-badge txn-bad';
+      streamBadge.textContent = '总耗时：12 单位（串行排队）';
+      streamExplain.innerHTML = `串行模式：同一时间只有 1 个引擎在工作，SM Compute 和 PCIe Copy 互相干等（理论耗时 = 4 × 3 = <strong>12</strong>）。`;
+    } else {
+      // 4 流异步流水线：Copy H2D 依次发射 0,1,2,3；Kernel 紧随 H2D 完成；D2H 紧随 Kernel 完成
+      const h2dSegs = [0, 1, 2, 3].map(i => ({ s: i, d: 1, lbl: `H2D ${i}`, bg: 'var(--cyan)', fg: '#06131c' }));
+      const kSegs = [0, 1, 2, 3].map(i => ({ s: i + 1, d: 1, lbl: `K ${i}`, bg: 'var(--green)', fg: '#071202' }));
+      const d2hSegs = [0, 1, 2, 3].map(i => ({ s: i + 2, d: 1, lbl: `D2H ${i}`, bg: 'var(--amber)', fg: '#1a0e02' }));
+      lanes = [
+        { name: 'Copy Engine(H2D)', segs: h2dSegs },
+        { name: 'SM Compute', segs: kSegs },
+        { name: 'Copy Engine(D2H)', segs: d2hSegs },
+      ];
+      streamBadge.className = 'txn-badge txn-good';
+      streamBadge.textContent = '总耗时：6 单位（2.0× 重叠加速）';
+      streamExplain.innerHTML = `4 流并发：t=2 时 <strong>H2D(2) · Kernel(1) · D2H(0)</strong> 三路硬件引擎同时全速运转！总耗时缩为 N + 2 = <strong>6</strong> 单位。`;
+    }
+
+    ganttContainer.innerHTML = lanes.map(ln => `
+      <div class="gantt-lane">
+        <div class="gantt-label">${ln.name}</div>
+        <div class="gantt-track">
+          ${ln.segs.map(seg => `<div class="gantt-seg" style="${pct(seg.s, seg.d)} background:${seg.bg}; color:${seg.fg};">${seg.lbl}</div>`).join('')}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('btnModeSerial').onclick = () => { mode = 'serial'; renderGantt(); };
+  document.getElementById('btnModeStream').onclick = () => { mode = 'stream'; renderGantt(); };
+  renderGantt();
+</script>
+</body>
+</html>

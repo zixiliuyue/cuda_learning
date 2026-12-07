@@ -39,3 +39,10 @@ bash build.sh
 
 1. 程序输出传统发射与 CUDA Graph 发射的平均耗时对比，且两者计算结果误差 `< 1e-5` 校验通过。
 2. 你能解释为什么在大模型 Decode 阶段开启 CUDA Graph 收益最大，而在大矩阵 Prefill 阶段收益不明显。
+
+---
+
+## 图解与交互演示
+
+> 🎬 **交互式演示 PPT**：[打开 Day 92 CUDA Graph 捕获与重放时间轴对比](assets/day92_cuda_graph_slides.html)（对比传统循环 CPU Launch Bound 与单次 `cudaGraphLaunch` 重放）。
+

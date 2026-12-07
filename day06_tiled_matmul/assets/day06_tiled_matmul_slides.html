@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 6: Shared Memory Tiled 矩阵乘法 — 交互式滑窗图解</title>
+<link rel="stylesheet" href="../../docs/assets/slides-kit/slides.css" />
+<style>
+  .gemm-stage {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  .mat-box {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    max-width: 240px;
+    margin: 4px auto;
+  }
+  .gcell {
+    height: 36px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--bg-inset);
+    font-family: var(--mono);
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+  .gcell.tile-a { background: var(--cyan-soft); border-color: var(--cyan); font-weight: 700; }
+  .gcell.tile-b { background: var(--amber-soft); border-color: var(--amber); font-weight: 700; }
+  .gcell.tile-c { background: var(--green-soft); border-color: var(--green); font-weight: 700; }
+  .gcell.dim { opacity: 0.38; }
+</style>
+</head>
+<body
+  data-badge="CUDA DAY 06"
+  data-title="Tiled 矩阵乘法：Shared Memory 分块复用原理"
+  data-portal="../../docs/index.html#curriculum"
+>
+  <main class="stage">
+    <section class="slide active" data-title="封面">
+      <div class="slide-body cover">
+        <div class="cover-kicker">day06_tiled_matmul/src/main.cu</div>
+        <h1>Tiled GEMM 滑窗与片上复用<br/>为什么 Shared Memory 能省下 16 倍全局访存？</h1>
+        <p class="cover-sub">
+          <code>matmul_naive_kernel</code> 计算每个元素都要去全局内存读取整行 A + 整列 B（共 <code>2N</code> 次）；<br/>
+          <code>matmul_tiled_kernel</code> 把 <code>TILE_WIDTH = 16</code> 子块搬进 Shared Memory <code>ds_a</code>/<code>ds_b</code>，块内 256 个线程协同复用。
+        </p>
+        <div class="cover-pills">
+          <div class="pill">Tile 尺寸 <strong>TILE_WIDTH = 16</strong></div>
+          <div class="pill">两次屏障 <strong>__syncthreads()</strong></div>
+          <div class="pill">访存降维 <strong>2N³ → 2N³ / TILE_WIDTH</strong></div>
+        </div>
+        <div><button class="btn btn-primary" onclick="goToSlide(1)">进入图解演示 →</button></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="Naive 版访存瓶颈">
+      <div class="slide-header">
+        <div class="slide-title">1. 为什么 Naive GEMM 被 <span class="rose">Global Memory 带宽</span> 饿死？</div>
+        <span class="slide-tag">matmul_naive_kernel</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3><span class="dot dot-rose"></span>独立线程各自去 Global 读整行整列</h3>
+            <div class="code-block" style="font-size:12.5px;">
+              float sum = 0.0f;<br/>
+              for (int k = 0; k &lt; width; k++) {<br/>
+              &nbsp;&nbsp;sum += d_a[row * width + k] * d_b[k * width + col];<br/>
+              }
+            </div>
+            <p class="muted">算 <code>C(row, 0)</code> 和 <code>C(row, 1)</code> 的线程都在重复读 <code>A</code> 的第 <code>row</code> 行，硬件 L1/L2 容量有限时大量请求穿透到高延迟 VRAM。</p>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-amber"></span>算术强度（Arithmetic Intensity）账本</h3>
+            <table class="data-table">
+              <thead><tr><th>版本</th><th>全局内存读取次数</th><th>计算 / 访存比 (FLOP/Byte)</th></tr></thead>
+              <tbody>
+                <tr><td>Naive 朴素版</td><td><code>2 × N³</code></td><td>~<code>0.25 FLOP/Byte</code>（严重 Memory-Bound）</td></tr>
+                <tr><td>Tiled (TILE=16)</td><td><code>2 × N³ / 16</code></td><td>~<code>4.0 FLOP/Byte</code>（放大 16 倍）</td></tr>
+                <tr><td>寄存器分块 + WMMA</td><td>更大 Tile 级复用</td><td>推向 Compute-Bound（见 Day 91）</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="tip-bar">📌 <strong>核心公式：</strong>Block 内有 <code>TILE × TILE</code> 个线程，合力把 <code>ds_a[TILE][TILE]</code> 与 <code>ds_b[TILE][TILE]</code> 搬进片上 SRAM 后，每个数据被同块内 <code>TILE</code> 个线程各算一次！</div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="分块滑窗动画">
+      <div class="slide-header">
+        <div class="slide-title">2. 交互演练：<span class="cyan">Phase 0</span> → <span class="amber">Phase 1</span> 分块加载与累加</div>
+        <span class="slide-tag">TILE_WIDTH = 2（4×4 示例）</span>
+      </div>
+      <div class="slide-body">
+        <div class="ctrl-row" style="justify-content:space-between;">
+          <div class="ctrl-row">
+            <button class="pill-tab active" id="btnPh0" type="button">Phase 0：加载并计算左/上 Tile</button>
+            <button class="pill-tab" id="btnPh1" type="button">Phase 1：滑动加载右/下 Tile 并累加</button>
+          </div>
+          <span class="txn-badge txn-good" id="tileStageBadge">当前阶段：Phase 0 / 2</span>
+        </div>
+
+        <div class="gemm-stage">
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>矩阵 A → <code>ds_a</code> (左上 Block)</h3>
+            <div class="mat-box" id="matAGrid"></div>
+            <p class="muted" style="font-size:12px;">每个线程只从 Global 读 1 个 A 元素进 <code>ds_a[ty][tx]</code>。</p>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-amber"></span>矩阵 B → <code>ds_b</code> (左上 Block)</h3>
+            <div class="mat-box" id="matBGrid"></div>
+            <p class="muted" style="font-size:12px;">同时只读 1 个 B 元素进 <code>ds_b[ty][tx]</code>，随后 <code>__syncthreads()</code>。</p>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-green"></span>结果块 <code>C[0..1][0..1]</code> 累加</h3>
+            <div class="mat-box" id="matCGrid"></div>
+            <div class="formula-box" id="gemmFormula" style="font-size:12px;"></div>
+          </div>
+        </div>
+
+        <div class="warn-bar">
+          ⚠ <strong>为什么循环体内需要两次 <code>__syncthreads()</code>？</strong>
+          第一次确保所有线程已把当前 Phase 的数据写完 <code>ds_a/ds_b</code>；第二次确保所有线程已算完当前 Phase，下一轮才不会覆盖还在使用的旧 Shared Memory 数据！
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="越界填零与源码总结">
+      <div class="slide-header">
+        <div class="slide-title">3. <code>matmul_tiled_kernel</code> 边界处理与进阶路线</div>
+        <span class="slide-tag">day06_tiled_matmul</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3><span class="dot dot-green"></span>非整除矩阵为什么边界填 <code>0.0f</code>？</h3>
+            <div class="code-block" style="font-size:12px;">
+              if (row &lt; width &amp;&amp; a_col &lt; width)<br/>
+              &nbsp;&nbsp;ds_a[ty][tx] = d_a[row * width + a_col];<br/>
+              else<br/>
+              &nbsp;&nbsp;ds_a[ty][tx] = 0.0f;<br/>
+              __syncthreads();
+            </div>
+            <p class="muted">因为 Block 内所有线程必须无条件执行 <code>__syncthreads()</code>，不能提前 <code>return</code>！越界位置填 <code>0.0f</code> 既安全又不影响乘积累加结果。</p>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>从 Day 6 到工业级 GEMM 的进阶梯</h3>
+            <ul style="padding-left:18px; font-size:14px; line-height:1.8;">
+              <li><strong>Day 06</strong>：Shared Memory 16×16 协同复用（2KB/Block）</li>
+              <li><strong>Day 13</strong>：cuBLAS / cuBLASLt 工业高度优化库</li>
+              <li><strong>Day 42</strong>：Triton <code>tl.dot</code> 自动搜索分块</li>
+              <li><strong>Day 91</strong>：Tensor Core <code>wmma</code> + <code>cp.async</code> 双缓冲异步流水</li>
+            </ul>
+          </div>
+        </div>
+        <div style="text-align:center;"><button class="btn" onclick="goToSlide(0)">↺ 回到首页</button></div>
+      </div>
+    </section>
+  </main>
+
+<script src="../../docs/assets/slides-kit/slides.js"></script>
+<script>
+  let phase = 0;
+  const matA = document.getElementById('matAGrid');
+  const matB = document.getElementById('matBGrid');
+  const matC = document.getElementById('matCGrid');
+  const gemmFormula = document.getElementById('gemmFormula');
+  const badge = document.getElementById('tileStageBadge');
+
+  function renderGemmPhase() {
+    document.getElementById('btnPh0').classList.toggle('active', phase === 0);
+    document.getElementById('btnPh1').classList.toggle('active', phase === 1);
+    badge.textContent = `当前阶段：Phase ${phase} / 2`;
+
+    matA.innerHTML = '';
+    matB.innerHTML = '';
+    matC.innerHTML = '';
+
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        const ca = document.createElement('div');
+        const hitA = r < 2 && Math.floor(c / 2) === phase;
+        ca.className = 'gcell ' + (hitA ? 'tile-a' : 'dim');
+        ca.textContent = `A${r}${c}`;
+        matA.appendChild(ca);
+
+        const cb = document.createElement('div');
+        const hitB = c < 2 && Math.floor(r / 2) === phase;
+        cb.className = 'gcell ' + (hitB ? 'tile-b' : 'dim');
+        cb.textContent = `B${r}${c}`;
+        matB.appendChild(cb);
+
+        const cc = document.createElement('div');
+        const hitC = r < 2 && c < 2;
+        cc.className = 'gcell ' + (hitC ? 'tile-c' : 'dim');
+        cc.textContent = `C${r}${c}`;
+        matC.appendChild(cc);
+      }
+    }
+
+    gemmFormula.innerHTML = phase === 0
+      ? `ph=0: ds_a 加载 A[0..1][0..1]，ds_b 加载 B[0..1][0..1]<br/>C(r,c) += A(r,0)*B(0,c) + A(r,1)*B(1,c)`
+      : `ph=1: ds_a 加载 A[0..1][2..3]，ds_b 加载 B[2..3][0..1]<br/>C(r,c) += A(r,2)*B(2,c) + A(r,3)*B(3,c) ✅ 完成！`;
+  }
+
+  document.getElementById('btnPh0').onclick = () => { phase = 0; renderGemmPhase(); };
+  document.getElementById('btnPh1').onclick = () => { phase = 1; renderGemmPhase(); };
+  renderGemmPhase();
+</script>
+</body>
+</html>

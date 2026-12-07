@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 540" width="1160" height="540">
+  <title>Python 与 CUDA C++ 互操作封装架构对比</title>
+  <defs>
+    <style>
+      .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 20px; font-weight: 700; fill: #0F172A; }
+      .sub { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 12.5px; fill: #475569; }
+      .box-t { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13px; font-weight: 700; fill: #1E293B; }
+      .box-s { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 11px; fill: #475569; }
+      .lane-t { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13px; font-weight: 700; }
+    </style>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" /></marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" /></marker>
+  </defs>
+
+  <rect width="1160" height="540" fill="#F8FAFC" rx="12" />
+  <text x="28" y="38" class="title">Python ↔ CUDA 工程封装路径全景（Day 36–38 &amp; Day 40）</text>
+  <text x="28" y="60" class="sub">对应 day36_pybind11_cuda/src/main.cu 与 python/demo.py：对比 ctypes、Cython、pybind11 与 PyTorch CUDA Extension</text>
+
+  <!-- 路径 1: pybind11 (Day 36) -->
+  <rect x="28" y="84" width="1104" height="122" rx="10" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.5" />
+  <text x="46" y="108" class="lane-t" fill="#047857">方案 A：pybind11 零胶水 C++ 绑定（Day 36 推荐工程起点 · PYBIND11_MODULE(cuda_pybind, m)）</text>
+
+  <rect x="46" y="124" width="210" height="66" rx="8" fill="#FFFFFF" stroke="#10B981" stroke-width="1.4" />
+  <text x="151" y="149" text-anchor="middle" class="box-t">Python / NumPy ndarray</text>
+  <text x="151" y="169" text-anchor="middle" class="box-s">cuda_pybind.vector_add(a, b)</text>
+
+  <rect x="300" y="124" width="244" height="66" rx="8" fill="#FFFFFF" stroke="#10B981" stroke-width="1.4" />
+  <text x="422" y="149" text-anchor="middle" class="box-t">py::array_t&lt;float&gt;::request()</text>
+  <text x="422" y="169" text-anchor="middle" class="box-s">检查维度/连续性，取 buffer.ptr</text>
+
+  <rect x="588" y="124" width="250" height="66" rx="8" fill="#D1FAE5" stroke="#059669" stroke-width="1.4" />
+  <text x="713" y="149" text-anchor="middle" class="box-t" fill="#065F46">CUDA Runtime &amp; Kernel</text>
+  <text x="713" y="169" text-anchor="middle" class="box-s">cudaMalloc / vector_add_kernel</text>
+
+  <rect x="882" y="124" width="232" height="66" rx="8" fill="#FFFFFF" stroke="#10B981" stroke-width="1.4" />
+  <text x="998" y="149" text-anchor="middle" class="box-t">CUDA_CHECK 异常翻译</text>
+  <text x="998" y="169" text-anchor="middle" class="box-s">std::runtime_error → Python异常</text>
+
+  <line x1="256" y1="157" x2="296" y2="157" stroke="#059669" stroke-width="2" marker-end="url(#arr-g)" />
+  <line x1="544" y1="157" x2="584" y2="157" stroke="#059669" stroke-width="2" marker-end="url(#arr-g)" />
+  <line x1="838" y1="157" x2="878" y2="157" stroke="#059669" stroke-width="2" marker-end="url(#arr-g)" />
+
+  <!-- 路径 2: ctypes & Cython (Day 37 / 38) -->
+  <rect x="28" y="222" width="1104" height="122" rx="10" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5" />
+  <text x="46" y="246" class="lane-t" fill="#1D4ED8">方案 B / C：ctypes 动态库直调（Day 37）与 Cython 编译绑定（Day 38）</text>
+
+  <rect x="46" y="262" width="520" height="66" rx="8" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.4" />
+  <text x="64" y="287" class="box-t">Day 37：ctypes + extern "C" (.so / .dll)</text>
+  <text x="64" y="308" class="box-s">优点：Python 标准库零编译依赖；缺点：需手写 argtypes / c_void_p，无自动异常/类型检查</text>
+
+  <rect x="592" y="262" width="522" height="66" rx="8" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.4" />
+  <text x="610" y="287" class="box-t">Day 38：Cython (.pyx → C 扩展)</text>
+  <text x="610" y="308" class="box-s">优点：MemoryView 零拷贝贴合 Python；缺点：多一层 .pyx DSL，C++ 模板支持不如 pybind11</text>
+
+  <!-- 路径 3: PyTorch Custom Op / DLPack -->
+  <rect x="28" y="360" width="1104" height="154" rx="10" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.5" />
+  <text x="46" y="384" class="lane-t" fill="#B45309">生产级深度学习算子：消除 H2D/D2H 往返（DLPack 零拷贝 &amp; PyTorch CUDA Extension · Day 40 / 46）</text>
+
+  <rect x="46" y="402" width="336" height="92" rx="8" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.4" />
+  <text x="214" y="427" text-anchor="middle" class="box-t">torch::Tensor.data_ptr&lt;T&gt;()</text>
+  <text x="214" y="448" text-anchor="middle" class="box-s">指针已在 GPU 显存中！</text>
+  <text x="214" y="468" text-anchor="middle" class="box-s">省去 cudaMalloc + PCIe 往返</text>
+  <text x="214" y="484" text-anchor="middle" class="box-s">需检查 is_cuda() 与 is_contiguous()</text>
+
+  <rect x="412" y="402" width="336" height="92" rx="8" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.4" />
+  <text x="580" y="427" text-anchor="middle" class="box-t">DLPack 跨框架显存共享</text>
+  <text x="580" y="448" text-anchor="middle" class="box-s">PyTorch ↔ CuPy ↔ Triton ↔ JAX</text>
+  <text x="580" y="468" text-anchor="middle" class="box-s">torch.from_dlpack() 仅传递显存元信息</text>
+  <text x="580" y="484" text-anchor="middle" class="box-s">零拷贝移交所有权</text>
+
+  <rect x="778" y="402" width="336" height="92" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.4" />
+  <text x="946" y="427" text-anchor="middle" class="box-t" fill="#92400E">GIL 释放工程实践</text>
+  <text x="946" y="448" text-anchor="middle" class="box-s">py::gil_scoped_release</text>
+  <text x="946" y="468" text-anchor="middle" class="box-s">Kernel 异步发射或同步等待期间放开 GIL</text>
+  <text x="946" y="484" text-anchor="middle" class="box-s">避免阻塞 Python 多线程工作</text>
+</svg>

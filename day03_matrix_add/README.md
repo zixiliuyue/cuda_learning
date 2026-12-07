@@ -59,3 +59,10 @@ cd day03_matrix_add
 1. **改变矩阵尺寸与 Block 形状**：调整 `MATRIX_ROWS/MATRIX_COLS`（如非 16 整数倍的 1000×1000）以及 `BLOCK_SIZE_X/BLOCK_SIZE_Y`（如 32×8、8×32），验证边界检查生效并对比 Kernel 耗时。
 2. **公平对比两种内存方式**：给统一内存版本在 Kernel 前加 `cudaMemPrefetchAsync` 预取，或在计时中把显式内存的 H2D+Kernel+D2H 合并统计，得到端到端更公平的性能对比。
 3. **新增行优先 vs 列优先实验**：增加一个按 `col * height + row` 索引写入的 Kernel 变体，观察非合并访问对矩阵加法耗时的影响（为 Day 4 转置做铺垫）。
+
+---
+
+## 图解与交互演示
+
+> 🎬 **交互式演示 PPT**：[打开 Day 03 二维线程与一维物理内存映射演示](day03_memory_slides.html)（含 4×4 行优先展平动画、Grid/Block 越界映射器、合并 vs 跨步访存对比、显式 vs 统一内存缺页迁移演示；也可在仓库根打开 [docs/index.html](../docs/index.html) 门户内直接预览）。
+

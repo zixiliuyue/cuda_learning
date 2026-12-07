@@ -138,3 +138,10 @@ python flash_attention.py
 - **为什么本例 Flash 不一定比标准 Kernel 快很多？** 本教学版每线程处理一整行、
   规模较小（N=1024），主要目的是讲清原理；Flash 的性能优势在**长序列、
   多头、需要节省显存**时才充分体现。
+
+---
+
+## 图解与交互演示
+
+> 🎬 **交互式演示 PPT**：[打开 Day 31 FlashAttention SRAM 分块与 Online Softmax 步进演示](assets/day31_flash_attention_slides.html)（可逐块加载 K/V Tile 观察 `m / l / alpha` 实时重缩放修正过程）。
+

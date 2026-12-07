@@ -203,3 +203,10 @@ python scan.py
 
 - [GPU Gems 3, Chapter 39: Parallel Prefix Sum (Scan) with CUDA](https://developer.nvidia.com/gpugems/gpugems3/part-vi-gpu-computing/chapter-39-parallel-prefix-sum-scan-cuda)
 - [维基百科：Prefix sum](https://en.wikipedia.org/wiki/Prefix_sum)
+
+---
+
+## 架构图解
+
+![Blelloch 两趟 Scan 与 Decoupled Look-back 演进](assets/blelloch_scan_and_lookback.svg)
+

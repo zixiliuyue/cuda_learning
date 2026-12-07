@@ -65,3 +65,10 @@ cd day06_tiled_matmul
 1. **调节 Tile 大小**：把 `TILE_WIDTH` 和 `BLOCK_SIZE` 同步改为 8 与 32（二者必须相等），重新测速，观察加速比随 Tile 增大的变化以及共享内存用量约束。
 2. **验证非方阵与边界**：将 `MATRIX_SIZE` 改为非 16 整数倍的值（如 1000），确认 Tiled Kernel 中的越界填 0 逻辑仍让结果验证通过。
 3. **消除 Bank Conflict / 提高计算强度**：把 `ds_a`/`ds_b` 改为 `[TILE_WIDTH][TILE_WIDTH+1]` padding 版本对比耗时，或让每个线程计算多个输出元素（寄存器分块），进一步逼近朴素实现之上的性能上限。
+
+---
+
+## 图解与交互演示
+
+> 🎬 **交互式演示 PPT**：[打开 Day 06 Tiled GEMM 分块滑窗与片上复用演示](assets/day06_tiled_matmul_slides.html)（分步演练 Phase 0 / Phase 1 Tile 加载与两次 `__syncthreads()` 同步）。
+

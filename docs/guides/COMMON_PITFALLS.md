@@ -164,7 +164,7 @@
   1. 需要传输/计算重叠时，主机缓冲用 `cudaMallocHost` / `cudaHostAlloc` 分配（Numba 用 `cuda.pinned_array`）。
   2. 用完及时 `cudaFreeHost` 释放，控制 pinned 内存总量。
   3. 结合多流 + 异步拷贝实现流水线并行。
-- **参考代码/文件**：`f:\code\cuda_learning\day10_streams\python\streams.py`、`f:\code\cuda_learning\day10_streams\src\main.cu`。
+- **参考代码/文件**：`f:\code\cuda_learning\day10_streams\python\streams.py`、`f:\code\cuda_learning\day10_streams\src\main.cu` · [🎬 多流并发甘特图演示](../../day10_streams/assets/day10_streams_slides.html)。
 
 ---
 
@@ -178,7 +178,7 @@
   1. 让相邻线程访问相邻地址（`data[row * cols + col]`，相邻线程处理相邻 `col`）。
   2. 二维数据尽量按行优先布局并让线程沿行方向展开。
   3. 需要转置类访问时用共享内存中转（tiled transpose）。
-- **参考代码/文件**：`f:\code\cuda_learning\day07_coalesced_access\python\coalesced_access.py`（`sum_rows_kernel` 合并 vs `sum_cols_kernel` 非合并）、`f:\code\cuda_learning\tests\test_day07_coalesced.py`、`f:\code\cuda_learning\day04_matrix_transpose\`。
+- **参考代码/文件**：`f:\code\cuda_learning\day07_coalesced_access\python\coalesced_access.py`（`sum_rows_kernel` 合并 vs `sum_cols_kernel` 非合并）、`f:\code\cuda_learning\tests\test_day07_coalesced.py`、`f:\code\cuda_learning\day04_matrix_transpose\` · [🎬 32B Sector 访存模拟器](../../day07_coalesced_access/assets/day07_coalesced_access_slides.html) · [🎬 32-Bank 银行冲突模拟器](../../day04_matrix_transpose/assets/day04_bank_conflict_slides.html)。
 
 ### 3.2 过多的 __syncthreads() 导致性能下降
 
@@ -188,7 +188,7 @@
   1. 只在真正需要保证共享内存可见性的地方同步，去掉冗余屏障。
   2. **绝不**在会导致线程发散的分支内调用 `__syncthreads()`；需要时把同步放到分支外。
   3. Warp 内归约（32 线程以内）可用 `__shfl_down_sync` 免去同步。
-- **参考代码/文件**：`f:\code\cuda_learning\day09_reduction\src\main.cu`（`reduce_shared_kernel` 与 `reduce_warp_shuffle_kernel` 对比）、`f:\code\cuda_learning\day06_tiled_matmul\`。
+- **参考代码/文件**：`f:\code\cuda_learning\day09_reduction\src\main.cu`（`reduce_shared_kernel` 与 `reduce_warp_shuffle_kernel` 对比）、`f:\code\cuda_learning\day06_tiled_matmul\` · [🎬 Warp Shuffle 归约演示](../../day09_reduction/assets/day09_reduction_slides.html) · [🎬 Tiled GEMM 双重同步演示](../../day06_tiled_matmul/assets/day06_tiled_matmul_slides.html)。
 
 ### 3.3 动态并行性能代价
 
@@ -219,6 +219,8 @@
   2. 合并小传输为大传输；用页锁定内存 + 异步拷贝 + 多流实现传输与计算重叠。
   3. 只在最终需要时把结果拷回主机。
 - **参考代码/文件**：`f:\code\cuda_learning\day10_streams\python\streams.py`（多流重叠）、`f:\code\cuda_learning\day20_performance_tuning\`。
+
+![存储介质到 GPU 显存的三条物理 I/O 路径对比](../../day02_vector_add/assets/cuda_io_paths.svg)
 
 ---
 

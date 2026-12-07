@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 8: 寄存器分配与 Occupancy 占用率权衡 — 交互计算器</title>
+<link rel="stylesheet" href="../../docs/assets/slides-kit/slides.css" />
+<style>
+  .slider-panel { display: flex; flex-direction: column; gap: 10px; }
+  .slider-item { display: grid; grid-template-columns: 165px 1fr 78px; align-items: center; gap: 10px; font-size: 13px; }
+  .slider-item input[type="range"] { width: 100%; accent-color: var(--green); }
+  .meter-bar {
+    height: 18px;
+    border-radius: 6px;
+    background: var(--bg-inset);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .meter-fill { height: 100%; background: var(--cyan); transition: width 0.2s; }
+  .meter-fill.limit { background: var(--rose); }
+  .meter-fill.good { background: var(--green); }
+</style>
+</head>
+<body
+  data-badge="CUDA DAY 08"
+  data-title="寄存器分配与 SM Occupancy 深度权衡"
+  data-portal="../../docs/index.html#curriculum"
+>
+  <main class="stage">
+    <section class="slide active" data-title="封面">
+      <div class="slide-body cover">
+        <div class="cover-kicker">day08_occupancy/src/main.cu</div>
+        <h1>寄存器用量 × 共享内存 × 线程块尺寸<br/>SM Occupancy 占用率资源博弈计算器</h1>
+        <p class="cover-sub">
+          <code>main.cu</code> 对比了 <code>simple_kernel</code>、<code>heavy_register_kernel</code> 与 <code>__launch_bounds__(256, 2)</code>；<br/>
+          SM 上的活跃 Warp 数由线程、Block、寄存器、共享内存四个木桶短板共同决定。
+        </p>
+        <div class="cover-pills">
+          <div class="pill">SM 上限 <strong>1536 / 2048 Threads</strong></div>
+          <div class="pill">寄存器文件 <strong>65536 × 32-bit</strong></div>
+          <div class="pill">编译控压 <strong>__launch_bounds__</strong></div>
+        </div>
+        <div><button class="btn btn-primary" onclick="goToSlide(1)">打开 Occupancy 计算器 →</button></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="SM 资源限制交互计算器">
+      <div class="slide-header">
+        <div class="slide-title">1. 交互实验：调节资源开销，找出 <span class="rose">SM 木桶短板</span></div>
+        <span class="slide-tag">SM 基准：1536 Threads · 16 Blocks · 65536 Regs · 48KB SMEM</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2-asym">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h3><span class="dot dot-cyan"></span>Kernel 启动资源滑块</h3>
+              <div class="ctrl-row">
+                <button class="btn" id="presetSimple" type="button">simple</button>
+                <button class="btn btn-rose" id="presetHeavy" type="button">heavy_reg</button>
+              </div>
+            </div>
+            <div class="slider-panel">
+              <div class="slider-item">
+                <span>Block Size (线程/块)</span>
+                <input id="slBlock" type="range" min="32" max="1024" step="32" value="256" />
+                <strong class="mono" id="valBlock">256</strong>
+              </div>
+              <div class="slider-item">
+                <span>Registers / Thread</span>
+                <input id="slRegs" type="range" min="16" max="128" step="4" value="32" />
+                <strong class="mono" id="valRegs">32</strong>
+              </div>
+              <div class="slider-item">
+                <span>Shared Mem (KB/Block)</span>
+                <input id="slSmem" type="range" min="0" max="48" step="2" value="4" />
+                <strong class="mono" id="valSmem">4 KB</strong>
+              </div>
+            </div>
+            <div class="formula-box" id="occSummaryBox" style="font-size:12.5px;"></div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h3><span class="dot dot-green"></span>四大硬件约束对单 SM 驻留 Block 数的限制</h3>
+              <span class="txn-badge txn-good" id="occPctBadge">Occupancy: 100%</span>
+            </div>
+            <div id="limitBars" style="display:flex; flex-direction:column; gap:10px;"></div>
+            <div class="tip-bar" style="font-size:12.5px;" id="occAdvice"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="__launch_bounds__ 与溢出代价">
+      <div class="slide-header">
+        <div class="slide-title">2. <code>__launch_bounds__</code> 与“高 Occupancy 迷思”</div>
+        <span class="slide-tag">bounded_register_kernel</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3><span class="dot dot-amber"></span>强行压寄存器引发的 Register Spilling</h3>
+            <div class="code-block" style="font-size:12px;">
+              __global__ void __launch_bounds__(256, 2)<br/>
+              bounded_register_kernel(...) { ... }
+            </div>
+            <p class="muted">告诉编译器每个 Block 最多 256 线程、每个 SM 至少驻留 2 个 Block（即上限约 128 Regs/线程）。但若算法真需要大量中间变量，强行把寄存器压太低会导致变量<strong>溢出（Spill）到高延迟 Local Memory（实际在显存 + L1/L2）</strong>，反而更慢！</p>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-green"></span>为什么 50%~75% Occupancy 往往已经跑满带宽？</h3>
+            <ul style="padding-left:18px; font-size:14px; line-height:1.8;">
+              <li><strong>Little's Law（利特尔法则）</strong>：所需在途线程数 = <code>延迟 × 带宽</code>，一旦足够掩盖访存延迟，继续冲高 100% 收益递减。</li>
+              <li><strong>ILP 指令级并行</strong>：单线程多用些寄存器做向量化（<code>float4</code>）或循环展开，常常能用 50% Occupancy 打败 100% Occupancy！</li>
+              <li><strong>实测为准</strong>：参考 <code>occupancy.py</code> 遍历 <code>[32, 64, 128, 256, 512, 1024]</code> 真实跑分。</li>
+            </ul>
+          </div>
+        </div>
+        <div style="text-align:center;"><button class="btn" onclick="goToSlide(0)">↺ 回到首页</button></div>
+      </div>
+    </section>
+  </main>
+
+<script src="../../docs/assets/slides-kit/slides.js"></script>
+<script>
+  const slBlock = document.getElementById('slBlock');
+  const slRegs = document.getElementById('slRegs');
+  const slSmem = document.getElementById('slSmem');
+
+  function calcOccupancy() {
+    const B = Number(slBlock.value);
+    const R = Number(slRegs.value);
+    const S = Number(slSmem.value);
+    document.getElementById('valBlock').textContent = String(B);
+    document.getElementById('valRegs').textContent = String(R);
+    document.getElementById('valSmem').textContent = `${S} KB`;
+
+    const MAX_T = 1536, MAX_B = 16, MAX_R = 65536, MAX_S = 48;
+    const byThreads = Math.floor(MAX_T / B);
+    const byBlocks = MAX_B;
+    const byRegs = Math.floor(MAX_R / (B * R));
+    const bySmem = S === 0 ? MAX_B : Math.floor(MAX_S / S);
+
+    const activeBlocks = Math.max(0, Math.min(byThreads, byBlocks, byRegs, bySmem));
+    const activeWarps = activeBlocks * Math.ceil(B / 32);
+    const maxWarps = MAX_T / 32; // 48 warps
+    const occ = Math.min(100, Math.round((activeWarps / maxWarps) * 100));
+
+    const limits = [
+      { name: '线程数上限 (1536/SM)', val: byThreads },
+      { name: 'Block 数上限 (16/SM)', val: byBlocks },
+      { name: '寄存器上限 (65536/SM)', val: byRegs },
+      { name: 'Shared Mem 上限 (48KB/SM)', val: bySmem },
+    ];
+    const minVal = Math.min(...limits.map(x => x.val));
+
+    const limitBars = document.getElementById('limitBars');
+    limitBars.innerHTML = limits.map(l => {
+      const pct = Math.min(100, Math.round((l.val / MAX_B) * 100));
+      const isBottleneck = l.val === minVal;
+      return `
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
+            <span>${l.name} ${isBottleneck ? '<strong style="color:var(--rose);">← 瓶颈短板</strong>' : ''}</span>
+            <strong class="mono">${l.val} Blocks</strong>
+          </div>
+          <div class="meter-bar"><div class="meter-fill ${isBottleneck ? 'limit' : 'good'}" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    }).join('');
+
+    const badge = document.getElementById('occPctBadge');
+    badge.textContent = `Occupancy: ${occ}%`;
+    badge.className = 'txn-badge ' + (occ >= 50 ? 'txn-good' : 'txn-bad');
+
+    document.getElementById('occSummaryBox').innerHTML =
+      `单 SM 实际驻留: <strong>${activeBlocks}</strong> Blocks = <strong>${activeWarps} / ${maxWarps}</strong> Active Warps<br/>` +
+      `单 Block 消耗寄存器: ${(B * R).toLocaleString()} 个`;
+
+    const bottlenecks = limits.filter(l => l.val === minVal).map(l => l.name).join('、');
+    document.getElementById('occAdvice').innerHTML =
+      occ < 50
+        ? `⚠ 当前占用率偏低，受限于 <strong>${bottlenecks}</strong>。可尝试减小 Regs（<code>__launch_bounds__</code>）或调整 Block Size。`
+        : `✅ 当前限制因素为 <strong>${bottlenecks}</strong>，已有 ${activeWarps} 个 Warp 可供调度器轮转隐藏访存延迟。`;
+  }
+
+  [slBlock, slRegs, slSmem].forEach(el => el.addEventListener('input', calcOccupancy));
+  document.getElementById('presetSimple').onclick = () => { slBlock.value = 256; slRegs.value = 24; slSmem.value = 0; calcOccupancy(); };
+  document.getElementById('presetHeavy').onclick = () => { slBlock.value = 256; slRegs.value = 96; slSmem.value = 8; calcOccupancy(); };
+  calcOccupancy();
+</script>
+</body>
+</html>

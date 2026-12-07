@@ -45,21 +45,29 @@
 - **目标**: 搭建开发环境，跑通第一个 CUDA 程序，理解 `nvcc` 编译流程
 - **实战项目**: Hello CUDA — 在 GPU 上打印线程 ID
 
+![NVCC 异构编译管线与 PTX / SASS 生成架构](../../day01_hello_cuda/assets/nvcc_pipeline.svg)
+
 ### Day 2: CUDA执行模型与线程层次
 - **目标**: 深入理解 Grid、Block、Thread 三级结构与全局索引计算
 - **实战项目**: 向量加法（Vector Add）— 一维并行
 
+![存储介质到 GPU 显存的三条物理 I/O 路径对比](../../day02_vector_add/assets/cuda_io_paths.svg)
+
 ### Day 3: CUDA内存模型与数据传输
 - **目标**: 掌握 GPU 内存层次、`cudaMalloc/cudaMemcpy`、统一内存
 - **实战项目**: 矩阵加法（Matrix Addition）— 二维并行 + 内存管理
+- **交互图解**: [🎬 Day 03 二维线程与一维物理内存交互演示](../../day03_matrix_add/day03_memory_slides.html)
 
 ### Day 4: CUDA错误处理与调试基础
 - **目标**: 建立健壮的 CUDA 调试能力（错误码、宏封装、Kernel 内 printf）
 - **实战项目**: 带完整错误处理的矩阵转置（Matrix Transpose）
+- **交互图解**: [🎬 Day 04 矩阵转置与 32-Bank 银行冲突模拟器](../../day04_matrix_transpose/assets/day04_bank_conflict_slides.html)
 
 ### Day 5: 设备查询与性能基准
 - **目标**: 读懂 GPU 硬件参数（SM、共享内存、带宽），建立性能意识
 - **实战项目**: GPU 硬件信息查询与报告生成工具
+
+![GPU 硬件存储层次与带宽阶梯](../../day05_device_query/assets/gpu_architecture_hierarchy.svg)
 
 ---
 
@@ -70,22 +78,27 @@
 ### Day 6: 共享内存（Shared Memory）优化
 - **目标**: 掌握共享内存与 Tiling，减少全局内存访问
 - **实战项目**: 共享内存优化的矩阵乘法（Tiled Matrix Multiply）
+- **交互图解**: [🎬 Day 06 Tiled GEMM 分块滑窗与片上复用演示](../../day06_tiled_matmul/assets/day06_tiled_matmul_slides.html)
 
 ### Day 7: 全局内存合并访问（Coalesced Access）
 - **目标**: 理解并优化全局内存访问模式（合并 vs 非合并）
 - **实战项目**: 内存访问模式对比实验（stride 1/2/32/随机）
+- **交互图解**: [🎬 Day 07 32B Sector 与 Stride 访存事务模拟器](../../day07_coalesced_access/assets/day07_coalesced_access_slides.html)
 
 ### Day 8: 寄存器与局部内存 / 占用率优化
 - **目标**: 理解寄存器限制、溢出代价、占用率（Occupancy）与 `__launch_bounds__`
 - **实战项目**: 占用率分析工具与优化实验
+- **交互图解**: [🎬 Day 08 SM 资源分配与 Occupancy 实时计算器](../../day08_occupancy/assets/day08_occupancy_slides.html)
 
 ### Day 9: 原子操作与并行归约
 - **目标**: 掌握原子操作、树形归约、共享内存归约、Warp Shuffle 归约
 - **实战项目**: 并行归约求和（对比 atomic / shared / warp-shuffle 三种实现）
+- **交互图解**: [🎬 Day 09 并行树形归约与 Warp Shuffle 步进演示](../../day09_reduction/assets/day09_reduction_slides.html)
 
 ### Day 10: 流与异步执行
 - **目标**: 掌握 CUDA 流的异步执行与"拷贝-计算"重叠、Event 计时
 - **实战项目**: 多流并行的向量运算流水线
+- **交互图解**: [🎬 Day 10 多流异步并发与硬件引擎重叠甘特图](../../day10_streams/assets/day10_streams_slides.html)
 
 ### Day 11: 常量内存与纹理内存
 - **目标**: 了解常量内存的广播缓存与纹理内存的硬件插值/缓存
@@ -120,6 +133,8 @@
 ### Day 17: 前缀和（Scan / Prefix Sum）
 - **目标**: 掌握 Blelloch 并行 Scan（上扫/下扫两阶段）
 - **实战项目**: 并行前缀和与应用（直方图/流压缩）
+
+![Blelloch 两趟 Scan 与 Decoupled Look-back 演进](../../day17_scan/assets/blelloch_scan_and_lookback.svg)
 
 ### Day 18: 图算法 — BFS
 - **目标**: 掌握图的 CSR 表示与并行 BFS 前沿扩展策略
@@ -195,6 +210,7 @@
 - **目标**: 掌握 Tiling + Online Softmax，把注意力显存从 O(N²) 降到 O(N)
 - **前置依赖**: Day 6 Tiling、Day 9 归约、Day 26 注意力原理
 - **实战项目**: 标准注意力 / Flash / float4 向量化 三个 Kernel 对比
+- **交互图解**: [🎬 Day 31 FlashAttention SRAM 分块与 Online Softmax 演示](../../day31_flash_attention/assets/day31_flash_attention_slides.html)
 
 ### Day 32: cuSPARSE — 稀疏矩阵运算
 - **目标**: 掌握稀疏矩阵存储格式（CSR/COO）与 cuSPARSE SpMV/SpMM
@@ -241,6 +257,8 @@
 > | pybind11 | 高（C++ 风格） | 低 | 强 | C++ 项目、需要 STL/类绑定 |
 > | ctypes | 中（纯 Python，无需编译扩展） | 中（每次调用有封送开销） | 弱 | 快速原型、已有 .dll/.so |
 > | Cython | 中（需学 .pyx 语法） | 低 | 中 | 需与现有 Python/C 代码深度融合 |
+
+![Python 与 CUDA C++ 互操作封装路径全景](../../day36_pybind11_cuda/assets/python_cuda_bindings.svg)
 
 ---
 

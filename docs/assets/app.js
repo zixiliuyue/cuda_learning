@@ -6,6 +6,7 @@
   'use strict';
 
   const DATA = window.REPO_CATALOG;
+  const GUIDES = window.REPO_GUIDES || {};
   if (!DATA) {
     document.getElementById('viewContainer').innerHTML =
       '<div class="empty-state"><h3>未加载到元数据 (docs/data/catalog.js)</h3><p>请在仓库根目录运行：<code>python scripts/sync_docs_catalog.py</code></p></div>';
@@ -62,8 +63,13 @@
     tkTab: 'pitfalls',
     pfCategory: 'all',
     pfSearch: '',
-    // Drawer & Command palette
+    // Gallery filters & offline guide reader
+    galTab: 'all',
+    galSearch: '',
+    activeGuide: 'docs/guides/CURRICULUM_01_40.md',
+    // Drawer, Visual modal & Command palette
     drawerDay: null,
+    visualOpen: false,
     cmdOpen: false,
     cmdIndex: 0,
     cmdMatches: [],
@@ -72,9 +78,11 @@
   const VIEW_COORDS = {
     overview: 'SEC 01 // PANORAMA OVERVIEW',
     curriculum: 'SEC 02 // CUDA & AI INFRA 94 DAYS',
-    qingtian: 'SEC 03 // QINGTIAN GPU PLATFORM',
-    speeddemon: 'SEC 04 // SPEED-DEMON TRILOGY',
-    toolkit: 'SEC 05 // TOOLKIT · PITFALLS · OPS',
+    gallery: 'SEC 03 // VISUAL SLIDES & DIAGRAMS',
+    qingtian: 'SEC 04 // QINGTIAN GPU PLATFORM',
+    speeddemon: 'SEC 05 // SPEED-DEMON TRILOGY',
+    toolkit: 'SEC 06 // TOOLKIT · PITFALLS · OPS',
+    guide: 'SEC 07 // OFFLINE DOC READER',
   };
 
   function esc(str) {
@@ -212,8 +220,14 @@
     if (opts && opts.sdRepo) {
       state.sdRepo = opts.sdRepo;
     }
+    if (opts && opts.guidePath) {
+      state.activeGuide = opts.guidePath;
+    }
     document.querySelectorAll('.nav-item[data-view]').forEach((el) => {
       el.classList.toggle('active', el.getAttribute('data-view') === viewName);
+    });
+    document.querySelectorAll('.sidebar-guide-link[data-open-guide]').forEach((el) => {
+      el.classList.toggle('active', viewName === 'guide' && el.getAttribute('data-open-guide') === state.activeGuide);
     });
     document.getElementById('viewCoord').textContent = VIEW_COORDS[viewName];
     document.getElementById('sidebar').classList.remove('open');
@@ -267,7 +281,7 @@
         <div class="pillar-card" style="--pc:var(--c-cuda);--pbg:var(--c-cuda-bg)" data-goto="curriculum">
           <div class="pillar-top"><span class="pillar-code">CURRICULUM</span><span class="pillar-metric">${s.totalDays} Days · ${s.totalStages} Stages</span></div>
           <h3>CUDA &amp; AI Infra 94 天体系</h3>
-          <p>覆盖 Day 1–40 通用 CUDA、Day 41–90 Triton/LLM推理/量化部署/分布式训练、Day 91–94 现代硬件指令与原生 PagedAttention，并配齐 <strong>${s.topicDocs || 0} 篇</strong>零重复独立深度专题。</p>
+          <p>覆盖 Day 1–40 通用 CUDA、Day 41–90 Triton/LLM推理/量化部署/分布式训练、Day 91–94 现代硬件指令与原生 PagedAttention，配齐 <strong>${s.topicDocs || 0} 篇</strong>深度专题与 <strong>${(s.slidesCount || 0) + (s.diagramsCount || 0)} 份</strong>图解/交互演示。</p>
           <div class="pillar-cta">进入 94 天路线图 →</div>
         </div>
         <div class="pillar-card" style="--pc:var(--c-qt);--pbg:var(--c-qt-bg)" data-goto="qingtian">
@@ -352,13 +366,18 @@
       if (state.cLang === 'cuda' && !d.hasCuda) return false;
       if (state.cLang === 'py-only' && d.hasCuda) return false;
       if (state.cLang === 'anchor' && !(d.topicDoc && d.topicDoc.isAnchor)) return false;
+      if (state.cLang === 'visual' && !((d.slides && d.slides.length) || (d.diagrams && d.diagrams.length))) return false;
       if (state.cGpu !== 'all' && d.gpuReq !== state.cGpu) return false;
       const isDone = state.doneDays.has(d.day);
       if (state.cStatus === 'done' && !isDone) return false;
       if (state.cStatus === 'todo' && isDone) return false;
       if (q) {
         const tdText = d.topicDoc ? `${d.topicDoc.title} ${d.topicDoc.name}` : '';
-        const hay = `${d.code} ${d.dir} ${d.title} ${d.summary} ${d.objectives.join(' ')} ${tdText}`.toLowerCase();
+        const visText = []
+          .concat((d.slides || []).map((s) => `${s.title} ${(s.sections || []).join(' ')}`))
+          .concat((d.diagrams || []).map((g) => g.title))
+          .join(' ');
+        const hay = `${d.code} ${d.dir} ${d.title} ${d.summary} ${d.objectives.join(' ')} ${tdText} ${visText}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -421,6 +440,8 @@
                       <div class="badge-row">
                         ${d.hasCuda ? '<span class="tag-chip cuda">CUDA .cu</span>' : ''}
                         ${d.hasPython ? '<span class="tag-chip py">Python</span>' : ''}
+                        ${d.slides && d.slides.length ? `<span class="tag-chip slides" title="${esc(d.slides[0].title)}">交互演示 (${d.slides[0].slideCount}页)</span>` : ''}
+                        ${d.diagrams && d.diagrams.length ? `<span class="tag-chip diagram">架构图 ×${d.diagrams.length}</span>` : ''}
                         ${d.topicDoc ? (d.topicDoc.isAnchor
                           ? `<span class="tag-chip anchor" title="${esc(d.topicDoc.title)}">★ 核心专题</span>`
                           : `<span class="tag-chip topic" title="${esc(d.topicDoc.title)}">进阶专题</span>`) : ''}
@@ -468,6 +489,7 @@
             <button class="pill-btn ${state.cLang === 'cuda' ? 'active' : ''}" data-clang="cuda" type="button">含原生 .cu (${DATA.stats.cudaDays})</button>
             <button class="pill-btn ${state.cLang === 'py-only' ? 'active' : ''}" data-clang="py-only" type="button">纯 Python (${DATA.stats.totalDays - DATA.stats.cudaDays})</button>
             <button class="pill-btn ${state.cLang === 'anchor' ? 'active' : ''}" data-clang="anchor" type="button">★ 核心长专题 (${DATA.stats.anchorDocs || 0})</button>
+            <button class="pill-btn ${state.cLang === 'visual' ? 'active' : ''}" data-clang="visual" type="button">图解/演示 (${DATA.days.filter((x) => (x.slides && x.slides.length) || (x.diagrams && x.diagrams.length)).length})</button>
           </div>
           <span class="filter-meta">显示 ${filtered.length} / ${DATA.stats.totalDays} 天</span>
           ${(state.cSearch || state.cPart !== 'all' || state.cTrack !== 'all' || state.cLang !== 'all' || state.cGpu !== 'all' || state.cStatus !== 'all')
@@ -768,21 +790,21 @@
           </div>
 
           <div style="display:flex;flex-direction:column;gap:14px;">
-            <div class="panel">
-              <div class="drawer-sec-title">docs/ 收口文档与合规资产 (${DATA.guides.length})</div>
-              <div style="display:flex;flex-direction:column;gap:8px;">
-                ${DATA.guides.map((g) => `
-                  <a class="mod-card" style="padding:10px 12px;text-decoration:none;" href="../${esc(g.path)}" target="_blank">
-                    <div class="mod-head">
-                      <span style="font-weight:700;font-size:0.86rem;color:var(--ink);">${esc(g.name)}</span>
-                      <span class="mono" style="font-size:0.7rem;color:var(--accent);">打开 ↗</span>
-                    </div>
-                    <div class="mod-desc">${esc(g.desc)}</div>
-                    <div class="mod-path" style="margin-top:0;">${esc(g.path)}</div>
-                  </a>
-                `).join('')}
-              </div>
+          <div class="panel">
+            <div class="drawer-sec-title">docs/ 收口文档与合规资产 (${DATA.guides.length})</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${DATA.guides.map((g) => `
+                <button class="mod-card" style="padding:10px 12px;text-align:left;cursor:pointer;width:100%;" data-open-guide="${esc(g.path)}" type="button">
+                  <div class="mod-head">
+                    <span style="font-weight:700;font-size:0.86rem;color:var(--ink);">${esc(g.name)}</span>
+                    <span class="mono" style="font-size:0.7rem;color:var(--accent);">阅读图文 →</span>
+                  </div>
+                  <div class="mod-desc">${esc(g.desc)}</div>
+                  <div class="mod-path" style="margin-top:0;">${esc(g.path)}</div>
+                </button>
+              `).join('')}
             </div>
+          </div>
 
             <div class="panel">
               <div class="drawer-sec-title">Python 单元测试套件 (${DATA.tests.fileCount} 文件 · ${DATA.tests.caseCount} 用例)</div>
@@ -815,6 +837,314 @@
     `;
   }
 
+  /* ---------- Path & Offline Markdown Renderer ---------- */
+  // 将相对链接基于当前文档所在目录归一为仓库根相对路径，使指南内图片/幻灯片在 file:// 门户中正常定位
+  function resolveRepoPath(baseDir, rawUrl) {
+    if (!rawUrl || /^(https?:|mailto:|#)/i.test(rawUrl)) return rawUrl;
+    const [pathOnly, hashPart] = rawUrl.split('#');
+    const stack = baseDir ? baseDir.split('/').filter(Boolean) : [];
+    pathOnly.split('/').forEach((seg) => {
+      if (!seg || seg === '.') return;
+      if (seg === '..') stack.pop();
+      else stack.push(seg);
+    });
+    return stack.join('/') + (hashPart ? `#${hashPart}` : '');
+  }
+
+  function renderInlineMd(raw, baseDir) {
+    // 先隔离行内代码，避免代码片段中的 * 或 [] 被当作 Markdown 语法误解析
+    const codeTokens = [];
+    let s = String(raw).replace(/`([^`]+)`/g, (_, code) => {
+      const idx = codeTokens.length;
+      codeTokens.push(`<code>${esc(code)}</code>`);
+      return `\u0000CODE${idx}\u0000`;
+    });
+    s = esc(s);
+    // 图片语法 ![alt](src)
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, url) => {
+      const resolved = resolveRepoPath(baseDir, url);
+      const src = /^(https?:)/i.test(resolved) ? resolved : `../${resolved}`;
+      return `<figure class="md-figure"><img src="${esc(src)}" alt="${alt}" data-open-diagram="${esc(resolved)}" data-diagram-title="${alt}"><figcaption>${alt || esc(resolved)}</figcaption></figure>`;
+    });
+    // 超链接语法 [label](url)
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => {
+      const resolved = resolveRepoPath(baseDir, url);
+      if (/^(https?:)/i.test(resolved)) {
+        return `<a href="${esc(resolved)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
+      }
+      const cleanPath = resolved.split('#')[0];
+      if (/_slides\.html$/i.test(cleanPath)) {
+        return `<a href="../${esc(resolved)}" data-open-slide="${esc(resolved)}" data-slide-title="${label}">${label} ▶</a>`;
+      }
+      if (GUIDES[cleanPath]) {
+        return `<a href="#guide" data-open-guide="${esc(cleanPath)}">${label}</a>`;
+      }
+      return `<a href="../${esc(resolved)}" target="_blank">${label}</a>`;
+    });
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    return s.replace(/\u0000CODE(\d+)\u0000/g, (_, i) => codeTokens[Number(i)]);
+  }
+
+  function renderMarkdownToHtml(md, baseDir) {
+    const codeBlocks = [];
+    // 提取围栏代码块与 Mermaid 图块，避免内部符号干扰后续块级排版
+    const stripped = String(md || '').replace(/\r\n/g, '\n').replace(/```([a-zA-Z0-9_+-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+      const idx = codeBlocks.length;
+      const clean = code.replace(/\n$/, '');
+      if (lang.toLowerCase() === 'mermaid') {
+        codeBlocks.push(`<div class="mermaid-box mermaid-host" data-graph="${esc(clean)}"></div>`);
+      } else {
+        codeBlocks.push(`<pre><code>${esc(clean)}</code></pre>`);
+      }
+      return `\n\u0000BLOCK${idx}\u0000\n`;
+    });
+
+    const lines = stripped.split('\n');
+    const out = [];
+    let i = 0;
+
+    function isTableSep(ln) {
+      return /^\|?[\s:-]+\|[\s|:-]*$/.test(ln.trim());
+    }
+
+    while (i < lines.length) {
+      const line = lines[i];
+      const trimmed = line.trim();
+      if (!trimmed) { i++; continue; }
+
+      const blockMatch = trimmed.match(/^\u0000BLOCK(\d+)\u0000$/);
+      if (blockMatch) {
+        out.push(codeBlocks[Number(blockMatch[1])]);
+        i++;
+        continue;
+      }
+      if (/^---+$/.test(trimmed)) {
+        out.push('<hr>');
+        i++;
+        continue;
+      }
+      const hm = line.match(/^(#{1,4})\s+(.+)$/);
+      if (hm) {
+        const lvl = hm[1].length;
+        out.push(`<h${lvl}>${renderInlineMd(hm[2], baseDir)}</h${lvl}>`);
+        i++;
+        continue;
+      }
+      if (trimmed.startsWith('>')) {
+        const qLines = [];
+        while (i < lines.length && lines[i].trim().startsWith('>')) {
+          qLines.push(lines[i].trim().replace(/^>\s?/, ''));
+          i++;
+        }
+        out.push(`<blockquote>${qLines.map((ql) => `<p>${renderInlineMd(ql, baseDir)}</p>`).join('')}</blockquote>`);
+        continue;
+      }
+      // 表格解析
+      if (trimmed.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+        const splitCells = (ln) => ln.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+        const headers = splitCells(line);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].trim().includes('|') && !/^\s*$/.test(lines[i])) {
+          rows.push(splitCells(lines[i]));
+          i++;
+        }
+        out.push(`<table><thead><tr>${headers.map((h) => `<th>${renderInlineMd(h, baseDir)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${renderInlineMd(c, baseDir)}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+        continue;
+      }
+      // 无序 / 有序列表
+      if (/^\s*[-*]\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+          items.push(`<li>${renderInlineMd(lines[i].replace(/^\s*[-*]\s+/, ''), baseDir)}</li>`);
+          i++;
+        }
+        out.push(`<ul>${items.join('')}</ul>`);
+        continue;
+      }
+      if (/^\s*\d+\.\s+/.test(line)) {
+        const items = [];
+        while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+          items.push(`<li>${renderInlineMd(lines[i].replace(/^\s*\d+\.\s+/, ''), baseDir)}</li>`);
+          i++;
+        }
+        out.push(`<ol>${items.join('')}</ol>`);
+        continue;
+      }
+
+      // 普通段落（若包含独立 figure 标签则直接输出，避免 <p> 套 <figure>）
+      const pLines = [];
+      while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|>|---+|\s*[-*]\s+|\s*\d+\.\s+|\u0000BLOCK)/.test(lines[i].trim())) {
+        if (lines[i].trim().includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) break;
+        pLines.push(lines[i].trim());
+        i++;
+      }
+      const renderedP = renderInlineMd(pLines.join(' '), baseDir);
+      if (renderedP.startsWith('<figure') && renderedP.endsWith('</figure>')) out.push(renderedP);
+      else out.push(`<p>${renderedP}</p>`);
+    }
+    return out.join('\n');
+  }
+
+  /* ---------- Visual Preview Modal (Slides iframe / Diagram Lightbox) ---------- */
+  // 在门户弹窗中打开交互式幻灯片：同步当前门户明暗主题并支持 #slide=N 直达指定页
+  function openVisualSlide(relPath, title, slideIndex) {
+    const [cleanPath, rawHash] = String(relPath).split('#');
+    const slideTheme = state.theme === 'blueprint' ? 'dark' : 'paper';
+    const hash = slideIndex ? `#slide=${slideIndex}` : (rawHash ? `#${rawHash}` : '');
+    const url = `../${cleanPath}?theme=${slideTheme}${hash}`;
+    document.getElementById('visualModalCoord').textContent = 'INTERACTIVE SLIDES';
+    document.getElementById('visualModalTitle').textContent = title || cleanPath;
+    const ext = document.getElementById('visualModalExternal');
+    ext.href = `../${cleanPath}${hash}`;
+    document.getElementById('visualModalBody').innerHTML =
+      `<iframe class="visual-iframe" src="${esc(url)}" title="${esc(title || cleanPath)}"></iframe>`;
+    state.visualOpen = true;
+    document.getElementById('visualBackdrop').hidden = false;
+  }
+
+  // 在门户灯箱中放大查看静态 SVG/PNG 架构图
+  function openVisualDiagram(relPath, title) {
+    const cleanPath = String(relPath).split('#')[0];
+    document.getElementById('visualModalCoord').textContent = 'ARCHITECTURE DIAGRAM';
+    document.getElementById('visualModalTitle').textContent = title || cleanPath;
+    const ext = document.getElementById('visualModalExternal');
+    ext.href = `../${cleanPath}`;
+    document.getElementById('visualModalBody').innerHTML =
+      `<img class="visual-lightbox-img" src="../${esc(cleanPath)}" alt="${esc(title || cleanPath)}">`;
+    state.visualOpen = true;
+    document.getElementById('visualBackdrop').hidden = false;
+  }
+
+  // 关闭预览弹窗时清空 iframe DOM，立即释放动画定时器
+  function closeVisualModal() {
+    state.visualOpen = false;
+    document.getElementById('visualBackdrop').hidden = true;
+    document.getElementById('visualModalBody').innerHTML = '';
+  }
+
+  /* ---------- View 6: Visual Gallery ---------- */
+  // 集中平铺全仓交互式幻灯片与静态 SVG 架构图，支持按关键词和类型过滤
+  function renderGallery() {
+    const slidesItems = [];
+    const diagItems = [];
+    DATA.days.forEach((d) => {
+      (d.slides || []).forEach((s) => slidesItems.push({ day: d, item: s }));
+      (d.diagrams || []).forEach((g) => diagItems.push({ day: d, item: g }));
+    });
+    const q = state.galSearch.trim().toLowerCase();
+    const matchQ = (day, title, extra) => !q || `${day.code} ${day.dir} ${day.title} ${title} ${extra}`.toLowerCase().includes(q);
+    const fSlides = slidesItems.filter(({ day, item }) => matchQ(day, item.title, (item.sections || []).join(' ')));
+    const fDiags = diagItems.filter(({ day, item }) => matchQ(day, item.title, item.name));
+
+    const showSlides = state.galTab === 'all' || state.galTab === 'slides';
+    const showDiags = state.galTab === 'all' || state.galTab === 'diagrams';
+
+    return `
+      <div class="filter-bar">
+        <div class="filter-row">
+          <input class="search-input" id="galSearchInput" type="text" placeholder="检索图解与交互演示（如 Bank Conflict、PagedAttention、FlashAttention、Ring AllReduce）…" value="${esc(state.galSearch)}">
+          <div class="pill-group">
+            <button class="pill-btn ${state.galTab === 'all' ? 'active' : ''}" data-gal-tab="all" type="button">全部 (${slidesItems.length + diagItems.length})</button>
+            <button class="pill-btn ${state.galTab === 'slides' ? 'active' : ''}" data-gal-tab="slides" type="button">交互式 Slides (${slidesItems.length})</button>
+            <button class="pill-btn ${state.galTab === 'diagrams' ? 'active' : ''}" data-gal-tab="diagrams" type="button">静态 SVG 架构图 (${diagItems.length})</button>
+          </div>
+        </div>
+      </div>
+
+      ${showSlides ? `
+        <div class="section-bar">
+          <div>
+            <h2><span class="sec-tag">SLIDES</span> 交互式动画演示 (${fSlides.length})</h2>
+            <p class="section-sub">点击“门户预览”直接在窗口内交互演示，或点击页码直达指定动画页。</p>
+          </div>
+        </div>
+        ${fSlides.length ? `
+          <section class="gallery-grid">
+            ${fSlides.map(({ day, item }) => `
+              <article class="visual-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <span class="day-code">${esc(day.code)}</span>
+                  <span class="tag-chip slides">${item.slideCount} 页交互演示</span>
+                </div>
+                <div style="font-weight:700;font-size:0.95rem;">${esc(item.title)}</div>
+                <div class="slide-page-pills">
+                  ${(item.sections || []).map((sec, idx) => `
+                    <button class="slide-page-pill" type="button" data-open-slide="${esc(item.path)}" data-slide-title="${esc(item.title)}" data-slide-idx="${idx + 1}">${idx + 1}. ${esc(sec)}</button>
+                  `).join('')}
+                </div>
+                <div style="display:flex;gap:8px;margin-top:auto;padding-top:4px;">
+                  <button class="btn btn-primary" type="button" data-open-slide="${esc(item.path)}" data-slide-title="${esc(item.title)}">▶ 门户预览</button>
+                  <button class="btn" type="button" data-open-day="${day.day}">所属课程</button>
+                </div>
+              </article>
+            `).join('')}
+          </section>
+        ` : '<div class="empty-state">没有匹配的交互式演示页。</div>'}
+      ` : ''}
+
+      ${showDiags ? `
+        <div class="section-bar" style="margin-top:22px;">
+          <div>
+            <h2><span class="sec-tag">DIAGRAMS</span> 静态架构与数据流图 (${fDiags.length})</h2>
+            <p class="section-sub">所有 SVG 均已支持在 Markdown 文档（GitHub / IDE / 离线阅读器）中直接图文混排。</p>
+          </div>
+        </div>
+        ${fDiags.length ? `
+          <section class="gallery-grid">
+            ${fDiags.map(({ day, item }) => `
+              <article class="visual-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <span class="day-code">${esc(day.code)}</span>
+                  <span class="tag-chip diagram">${esc(item.ext.toUpperCase())}</span>
+                </div>
+                <button class="visual-thumb-card" style="padding:0;border:none;background:transparent;" type="button" data-open-diagram="${esc(item.path)}" data-diagram-title="${esc(item.title)}">
+                  <div class="visual-thumb-frame" style="width:100%;">
+                    <img src="../${esc(item.path)}" alt="${esc(item.title)}">
+                  </div>
+                </button>
+                <div style="font-weight:700;font-size:0.9rem;">${esc(item.title)}</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;">
+                  <span class="mono" style="font-size:0.7rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;">${esc(item.path)}</span>
+                  <button class="btn" type="button" data-open-day="${day.day}">课程</button>
+                </div>
+              </article>
+            `).join('')}
+          </section>
+        ` : '<div class="empty-state">没有匹配的架构图。</div>'}
+      ` : ''}
+    `;
+  }
+
+  /* ---------- View 7: Offline Markdown Guide Reader ---------- */
+  function renderGuideReader() {
+    const doc = GUIDES[state.activeGuide];
+    if (!doc) {
+      return `
+        <div class="empty-state">
+          <h3>离线文档包未加载或路径不存在</h3>
+          <p>请运行 <code>python scripts/sync_docs_catalog.py</code> 生成 <code>docs/data/guides_bundle.js</code>。</p>
+        </div>
+      `;
+    }
+    const baseDir = doc.path.includes('/') ? doc.path.slice(0, doc.path.lastIndexOf('/')) : '';
+    return `
+      <div class="md-doc-head">
+        <div>
+          <div class="mono drawer-coord">${esc(doc.path)}</div>
+          <h2 style="margin:4px 0 0;font-size:1.18rem;">${esc(doc.title)}</h2>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a class="btn" href="../${esc(doc.path)}" target="_blank">打开原 Markdown ↗</a>
+        </div>
+      </div>
+      <article class="md-doc-body">
+        ${renderMarkdownToHtml(doc.markdown, baseDir)}
+      </article>
+    `;
+  }
+
   /* ---------- Detail Drawer for Day ---------- */
   function openDayDrawer(dayNum) {
     const d = DATA.days.find((x) => x.day === dayNum);
@@ -827,6 +1157,7 @@
       `${d.code} // STAGE ${String(d.stage).padStart(2, '0')} · ${stage ? stage.name : ''}`;
     document.getElementById('drawerTitle').textContent = d.title;
 
+    const hasVisuals = (d.slides && d.slides.length) || (d.diagrams && d.diagrams.length);
     document.getElementById('drawerBody').innerHTML = `
       <div class="badge-row">
         ${d.hasCuda ? '<span class="tag-chip cuda">CUDA C++ (.cu)</span>' : ''}
@@ -836,6 +1167,45 @@
       </div>
 
       ${d.summary ? `<p style="margin:0;font-size:0.88rem;color:var(--ink-2);">${esc(d.summary)}</p>` : ''}
+
+      ${hasVisuals ? `
+        <div>
+          <div class="drawer-sec-title">图解与交互演示</div>
+          <div class="drawer-visual-list">
+            ${(d.slides || []).map((s) => `
+              <div class="drawer-slide-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <strong style="font-size:0.88rem;">${esc(s.title)}</strong>
+                  <span class="tag-chip slides">${s.slideCount} 页</span>
+                </div>
+                ${(s.sections && s.sections.length) ? `
+                  <div class="slide-page-pills">
+                    ${s.sections.map((sec, idx) => `
+                      <button class="slide-page-pill" type="button" data-open-slide="${esc(s.path)}" data-slide-title="${esc(s.title)}" data-slide-idx="${idx + 1}">${idx + 1}. ${esc(sec)}</button>
+                    `).join('')}
+                  </div>
+                ` : ''}
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button class="btn btn-primary" type="button" data-open-slide="${esc(s.path)}" data-slide-title="${esc(s.title)}">▶ 门户内交互预览</button>
+                  <a class="btn" href="../${esc(s.path)}" target="_blank">全屏打开 ↗</a>
+                </div>
+              </div>
+            `).join('')}
+            ${(d.diagrams && d.diagrams.length) ? `
+              <div class="drawer-diagram-grid">
+                ${d.diagrams.map((g) => `
+                  <button class="visual-thumb-card" type="button" data-open-diagram="${esc(g.path)}" data-diagram-title="${esc(g.title)}">
+                    <div class="visual-thumb-frame">
+                      <img src="../${esc(g.path)}" alt="${esc(g.title)}">
+                    </div>
+                    <div class="visual-thumb-title">${esc(g.title)}</div>
+                  </button>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      ` : ''}
 
       ${d.topicDoc ? `
         <div class="topic-callout ${d.topicDoc.isAnchor ? 'anchor' : ''}">
@@ -933,6 +1303,24 @@
           action: () => { setView('curriculum'); openDayDrawer(d.day); },
         });
       }
+      (d.slides || []).forEach((s) => {
+        idx.push({
+          type: 'SLIDES',
+          title: `${d.code} 交互演示 · ${s.title}`,
+          sub: `${s.slideCount} 页：${(s.sections || []).join(' / ')}`,
+          search: `slides ppt 动画 演示 ${d.code} ${d.dir} ${s.title} ${(s.sections || []).join(' ')}`.toLowerCase(),
+          action: () => { openVisualSlide(s.path, s.title); },
+        });
+      });
+      (d.diagrams || []).forEach((g) => {
+        idx.push({
+          type: 'DIAGRAM',
+          title: `${d.code} 架构图 · ${g.title}`,
+          sub: g.path,
+          search: `svg 图解 架构图 diagram ${d.code} ${d.dir} ${g.title} ${g.name}`.toLowerCase(),
+          action: () => { openVisualDiagram(g.path, g.title); },
+        });
+      });
     });
     DATA.qingtian.internals.forEach((m) => {
       idx.push({
@@ -969,7 +1357,7 @@
         title: g.name,
         sub: `${g.path} — ${g.desc}`,
         search: `guide 文档 ${g.name} ${g.path} ${g.desc}`.toLowerCase(),
-        action: () => { window.open(`../${g.path}`, '_blank'); },
+        action: () => { setView('guide', { guidePath: g.path }); },
       });
     });
     return idx;
@@ -1028,9 +1416,11 @@
     const host = document.getElementById('viewContainer');
     if (state.view === 'overview') host.innerHTML = renderOverview();
     else if (state.view === 'curriculum') host.innerHTML = renderCurriculum();
+    else if (state.view === 'gallery') host.innerHTML = renderGallery();
     else if (state.view === 'qingtian') host.innerHTML = renderQingTian();
     else if (state.view === 'speeddemon') host.innerHTML = renderSpeedDemon();
     else if (state.view === 'toolkit') host.innerHTML = renderToolkit();
+    else if (state.view === 'guide') host.innerHTML = renderGuideReader();
     bindViewEvents();
     renderMermaidInView();
   }
@@ -1080,6 +1470,17 @@
         const pos = e.target.selectionStart;
         renderActiveView();
         const el = document.getElementById('pfSearchInput');
+        if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+      });
+    }
+
+    const galSearch = document.getElementById('galSearchInput');
+    if (galSearch) {
+      galSearch.addEventListener('input', (e) => {
+        state.galSearch = e.target.value;
+        const pos = e.target.selectionStart;
+        renderActiveView();
+        const el = document.getElementById('galSearchInput');
         if (el) { el.focus(); el.setSelectionRange(pos, pos); }
       });
     }
@@ -1143,6 +1544,37 @@
     const pfCat = e.target.closest('[data-pf-cat]');
     if (pfCat) { state.pfCategory = pfCat.getAttribute('data-pf-cat'); renderActiveView(); return; }
 
+    const galTab = e.target.closest('[data-gal-tab]');
+    if (galTab) { state.galTab = galTab.getAttribute('data-gal-tab'); renderActiveView(); return; }
+
+    const openSlideBtn = e.target.closest('[data-open-slide]');
+    if (openSlideBtn) {
+      e.preventDefault();
+      openVisualSlide(
+        openSlideBtn.getAttribute('data-open-slide'),
+        openSlideBtn.getAttribute('data-slide-title'),
+        Number(openSlideBtn.getAttribute('data-slide-idx')) || 0
+      );
+      return;
+    }
+
+    const openDiagBtn = e.target.closest('[data-open-diagram]');
+    if (openDiagBtn) {
+      e.preventDefault();
+      openVisualDiagram(
+        openDiagBtn.getAttribute('data-open-diagram'),
+        openDiagBtn.getAttribute('data-diagram-title')
+      );
+      return;
+    }
+
+    const openGuideBtn = e.target.closest('[data-open-guide]');
+    if (openGuideBtn) {
+      e.preventDefault();
+      setView('guide', { guidePath: openGuideBtn.getAttribute('data-open-guide') });
+      return;
+    }
+
     const cmdItem = e.target.closest('[data-cmd-idx]');
     if (cmdItem) {
       const item = state.cmdMatches[Number(cmdItem.getAttribute('data-cmd-idx'))];
@@ -1170,6 +1602,15 @@
   document.getElementById('cmdInput').addEventListener('input', (e) => updateCmdResults(e.target.value));
   document.getElementById('closeDrawerBtn').onclick = closeDrawer;
   document.getElementById('drawerBackdrop').onclick = closeDrawer;
+  document.getElementById('closeVisualBtn').onclick = closeVisualModal;
+  document.getElementById('visualBackdrop').addEventListener('click', (e) => {
+    if (e.target.id === 'visualBackdrop') closeVisualModal();
+  });
+  window.addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'cuda-slides-escape' && state.visualOpen) {
+      closeVisualModal();
+    }
+  });
 
   document.getElementById('openSidebarBtn').onclick = () => document.getElementById('sidebar').classList.add('open');
   document.getElementById('closeSidebarBtn').onclick = () => document.getElementById('sidebar').classList.remove('open');
@@ -1220,7 +1661,8 @@
       return;
     }
     if (e.key === 'Escape') {
-      if (state.cmdOpen) closeCmd();
+      if (state.visualOpen) closeVisualModal();
+      else if (state.cmdOpen) closeCmd();
       else if (state.drawerDay !== null) closeDrawer();
       return;
     }
@@ -1244,6 +1686,7 @@
 
   /* ---------- Bootstrap ---------- */
   document.getElementById('navDaysBadge').textContent = DATA.stats.totalDays;
+  document.getElementById('navGalleryBadge').textContent = (DATA.stats.slidesCount || 0) + (DATA.stats.diagramsCount || 0);
   document.getElementById('navQtBadge').textContent = DATA.stats.qingtianModules;
   document.getElementById('navToolkitBadge').textContent = DATA.stats.pitfallCount;
   document.getElementById('syncDateHint').textContent = `SYNC · ${DATA.meta.generatedDate}`;
@@ -1252,10 +1695,10 @@
     { name: '仓库总入口 README', path: 'README.md' },
     ...DATA.guides.slice(0, 5),
   ].map((g) => `
-    <a class="sidebar-guide-link" href="../${esc(g.path)}" target="_blank">
+    <button class="sidebar-guide-link" data-open-guide="${esc(g.path)}" type="button">
       <span>${esc(g.name)}</span>
-      <span class="arrow">↗</span>
-    </a>
+      <span class="arrow">→</span>
+    </button>
   `).join('');
 
   applyTheme(state.theme);

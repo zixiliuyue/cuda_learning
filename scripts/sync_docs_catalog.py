@@ -21,15 +21,18 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import html as html_lib
 import json
 import os
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_JS = ROOT / "docs" / "data" / "catalog.js"
+OUT_GUIDES_JS = ROOT / "docs" / "data" / "guides_bundle.js"
 
 EXCLUDED_DIRS = {
     ".git",
@@ -256,6 +259,64 @@ def tracks_for_day(day_num: int, stage_id: int) -> list[str]:
     return result
 
 
+def parse_slide_meta(html_path: Path, day_dir: Path) -> dict[str, Any]:
+    """提取每日交互式幻灯片的标题与各页章节名，供门户抽屉与 Ctrl+K 检索使用。"""
+    raw = read_text(html_path)
+    title = html_path.stem
+    # 优先读取 body data-title（与顶栏显示一致），回退到 <title> 标签
+    bm = re.search(r'<body[^>]*\bdata-title=["\']([^"\']+)["\']', raw, flags=re.IGNORECASE)
+    if bm:
+        title = html_lib.unescape(bm.group(1).strip())
+    else:
+        tm = re.search(r"<title>(.*?)</title>", raw, flags=re.IGNORECASE | re.DOTALL)
+        if tm:
+            title = re.sub(r"\s*[-—|]\s*交互式演示.*$", "", html_lib.unescape(tm.group(1)).strip())
+
+    # 抽取每页 <section class="slide" data-title="..."> 以便门户直接列出页目录并支持跳转 #slide=N
+    sections: list[str] = []
+    for sm in re.finditer(r'<section[^>]*class=["\'][^"\']*\bslide\b[^"\']*["\'][^>]*>', raw, flags=re.IGNORECASE):
+        tag = sm.group(0)
+        dm = re.search(r'data-title=["\']([^"\']+)["\']', tag, flags=re.IGNORECASE)
+        if dm:
+            sections.append(html_lib.unescape(dm.group(1).strip()))
+
+    rel = html_path.relative_to(day_dir).as_posix()
+    return {
+        "name": html_path.name,
+        "title": title,
+        "path": f"{day_dir.name}/{rel}",
+        "slideCount": len(sections),
+        "sections": sections,
+    }
+
+
+def parse_diagram_meta(img_path: Path, day_dir: Path) -> dict[str, Any]:
+    """提取静态架构图（SVG/PNG）的标题与相对路径，用于在门户内直接缩略预览。"""
+    title = img_path.stem.replace("_", " ").replace("-", " ")
+    ext = img_path.suffix.lower().lstrip(".")
+    if ext == "svg":
+        # 优先从 SVG 内 <title> 或 class="title" 的 <text> 中提取中文图题
+        try:
+            root = ET.fromstring(read_text(img_path))
+            for elem in root.iter():
+                tag_name = elem.tag.split("}")[-1]
+                if tag_name == "title" and elem.text and elem.text.strip():
+                    title = elem.text.strip()
+                    break
+                if tag_name == "text" and "title" in (elem.attrib.get("class") or "").split() and elem.text and elem.text.strip():
+                    title = elem.text.strip()
+                    break
+        except ET.ParseError:
+            pass
+    rel = img_path.relative_to(day_dir).as_posix()
+    return {
+        "name": img_path.name,
+        "title": title,
+        "path": f"{day_dir.name}/{rel}",
+        "ext": ext,
+    }
+
+
 def parse_day(day_dir: Path) -> dict[str, Any]:
     m = re.match(r"day(\d+)_(.+)", day_dir.name)
     if not m:
@@ -364,6 +425,22 @@ def parse_day(day_dir: Path) -> dict[str, Any]:
             "isAnchor": is_anchor,
         }
 
+    # 扫描每日交互式 Slides HTML（兼容根目录与 assets/ 两种存放位置）及静态架构图
+    slide_candidates = sorted(
+        list(day_dir.glob("*_slides.html")) + list((day_dir / "assets").glob("*_slides.html")),
+        key=lambda p: p.as_posix().lower(),
+    )
+    slides = [parse_slide_meta(sp, day_dir) for sp in slide_candidates]
+
+    diagrams: list[dict[str, Any]] = []
+    assets_dir = day_dir / "assets"
+    if assets_dir.is_dir():
+        img_candidates = sorted(
+            [p for p in assets_dir.iterdir() if p.is_file() and p.suffix.lower() in (".svg", ".png")],
+            key=lambda p: p.name.lower(),
+        )
+        diagrams = [parse_diagram_meta(ip, day_dir) for ip in img_candidates]
+
     return {
         "day": day_num,
         "code": f"DAY {day_num:02d}",
@@ -379,6 +456,8 @@ def parse_day(day_dir: Path) -> dict[str, Any]:
         "gpuReq": gpu_req,
         "tracks": tracks_for_day(day_num, stage["id"]),
         "topicDoc": topic_doc,
+        "slides": slides,
+        "diagrams": diagrams,
         "cuFiles": cu_files,
         "pyFiles": py_files,
         "files": key_files[:14],
@@ -516,13 +595,16 @@ def scan_speed_demon() -> list[dict[str, Any]]:
                     f for f in d.rglob("*")
                     if f.is_file() and not any(part in EXCLUDED_DIRS for part in f.parts)
                 ]
+                # Git 不跟踪空目录，跳过空目录并使用不区分大小写的 posix 排序，消除 Windows/Linux 跨平台漂移
+                if not all_files:
+                    continue
                 md_files = [f for f in all_files if f.suffix == ".md"]
                 code_files = [f for f in all_files if f.suffix in (".cu", ".cuh", ".cpp", ".h", ".py", ".go")]
                 total_files += len(all_files)
                 total_md += len(md_files)
                 sample_items = [
                     f.relative_to(pdir).as_posix()
-                    for f in sorted(all_files)[:6]
+                    for f in sorted(all_files, key=lambda p: p.relative_to(pdir).as_posix().lower())[:6]
                 ]
                 chapters.append({
                     "dir": d.name,
@@ -680,6 +762,9 @@ def build_catalog() -> dict[str, Any]:
     nmake_days = sum(1 for d in days if d["hasNmake"])
     topic_docs = sum(1 for d in days if d.get("topicDoc"))
     anchor_docs = sum(1 for d in days if d.get("topicDoc") and d["topicDoc"].get("isAnchor"))
+    slides_count = sum(len(d.get("slides", [])) for d in days)
+    slides_pages = sum(s.get("slideCount", 0) for d in days for s in d.get("slides", []))
+    diagrams_count = sum(len(d.get("diagrams", [])) for d in days)
 
     guides = [
         {"name": "CUDA 基础 40 天大纲", "path": "docs/guides/CURRICULUM_01_40.md", "desc": "Day 01–40 通用 CUDA 基础、阶段承接与每日实战目标"},
@@ -709,6 +794,9 @@ def build_catalog() -> dict[str, Any]:
             "nmakeDays": nmake_days,
             "topicDocs": topic_docs,
             "anchorDocs": anchor_docs,
+            "slidesCount": slides_count,
+            "slidesPages": slides_pages,
+            "diagramsCount": diagrams_count,
             "testFiles": tests["fileCount"],
             "testCases": tests["caseCount"],
             "commonKernels": len([k for k in common["kernels"] if k["name"].endswith(".cuh")]),
@@ -734,6 +822,41 @@ def build_catalog() -> dict[str, Any]:
     }
 
 
+def build_guides_bundle() -> dict[str, dict[str, str]]:
+    """打包仓库总览与 docs/ 下全部 Markdown 指南，支持 file:// 离线门户直接图文渲染。"""
+    targets = [
+        ROOT / "README.md",
+        *sorted((ROOT / "docs" / "guides").glob("*.md"), key=lambda p: p.name.lower()),
+        *sorted((ROOT / "docs" / "compliance").glob("*.md"), key=lambda p: p.name.lower()),
+    ]
+    bundle: dict[str, dict[str, str]] = {}
+    for p in targets:
+        if not p.is_file():
+            continue
+        rel = p.relative_to(ROOT).as_posix()
+        txt = read_text(p)
+        title = p.stem
+        for line in txt.splitlines():
+            if line.startswith("# "):
+                title = strip_md(line[2:])
+                break
+        bundle[rel] = {
+            "path": rel,
+            "title": title,
+            "markdown": txt,
+        }
+    return bundle
+
+
+def render_guides_js(bundle: dict[str, dict[str, str]]) -> str:
+    payload = json.dumps(bundle, ensure_ascii=False, indent=2)
+    return (
+        "// AUTO-GENERATED by scripts/sync_docs_catalog.py — DO NOT EDIT MANUALLY.\n"
+        "// 供 docs/index.html 在 file:// 协议下无跨域直接渲染 Markdown 指南与内嵌 SVG 图解。\n"
+        f"window.REPO_GUIDES = {payload};\n"
+    )
+
+
 def render_js(catalog: dict[str, Any]) -> str:
     payload = json.dumps(catalog, ensure_ascii=False, indent=2)
     return (
@@ -744,16 +867,21 @@ def render_js(catalog: dict[str, Any]) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate docs/data/catalog.js from repository truth.")
-    parser.add_argument("--check", action="store_true", help="Verify docs/data/catalog.js is up to date.")
+    parser = argparse.ArgumentParser(description="Generate docs/data/catalog.js and guides_bundle.js from repository truth.")
+    parser.add_argument("--check", action="store_true", help="Verify generated catalog and guides bundle are up to date.")
     args = parser.parse_args()
 
     catalog = build_catalog()
     js_content = render_js(catalog)
+    guides_bundle = build_guides_bundle()
+    guides_js = render_guides_js(guides_bundle)
 
     if args.check:
         if not OUT_JS.exists():
             print("[FAIL] docs/data/catalog.js does not exist.", file=sys.stderr)
+            return 1
+        if not OUT_GUIDES_JS.exists():
+            print("[FAIL] docs/data/guides_bundle.js does not exist.", file=sys.stderr)
             return 1
         existing = OUT_JS.read_text(encoding="utf-8")
         # Ignore generatedDate line when comparing in check mode
@@ -761,15 +889,20 @@ def main() -> int:
         if norm(existing) != norm(js_content):
             print("[FAIL] docs/data/catalog.js is out of date. Run: python scripts/sync_docs_catalog.py", file=sys.stderr)
             return 1
-        print("[OK] docs/data/catalog.js is in sync.")
+        if OUT_GUIDES_JS.read_text(encoding="utf-8") != guides_js:
+            print("[FAIL] docs/data/guides_bundle.js is out of date. Run: python scripts/sync_docs_catalog.py", file=sys.stderr)
+            return 1
+        print("[OK] docs/data/catalog.js and docs/data/guides_bundle.js are in sync.")
         return 0
 
     OUT_JS.parent.mkdir(parents=True, exist_ok=True)
     OUT_JS.write_text(js_content, encoding="utf-8")
+    OUT_GUIDES_JS.write_text(guides_js, encoding="utf-8")
     st = catalog["stats"]
     print(
-        f"[OK] Generated {OUT_JS.relative_to(ROOT)} — "
+        f"[OK] Generated {OUT_JS.relative_to(ROOT)} & {OUT_GUIDES_JS.relative_to(ROOT)} — "
         f"{st['totalDays']} days ({st['cudaDays']} CUDA / {st['pythonDays']} Python), "
+        f"{st['slidesCount']} slides ({st['slidesPages']} pages), {st['diagramsCount']} diagrams, "
         f"{st['testCases']} tests, {st['qingtianModules']} QingTian modules, "
         f"{st['speedDemonFiles']} Speed-Demon files, {st['pitfallCount']} pitfalls, "
         f"{len(catalog['checklists'])} stage checklists."

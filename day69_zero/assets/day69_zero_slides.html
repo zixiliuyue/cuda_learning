@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 69: ZeRO-1/2/3 显存切分与通信账本 — 交互计算器</title>
+<link rel="stylesheet" href="../../docs/assets/slides-kit/slides.css" />
+<style>
+  .mem-stack {
+    height: 36px;
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    border: 1px solid var(--border);
+    background: var(--bg-inset);
+  }
+  .seg-p { background: #38bdf8; color: #05131c; font-weight: 700; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+  .seg-g { background: #f59e0b; color: #1c1002; font-weight: 700; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+  .seg-o { background: #76b900; color: #071202; font-weight: 700; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body
+  data-badge="CUDA DAY 69"
+  data-title="ZeRO-1 / ZeRO-2 / ZeRO-3 显存账本与通信切分"
+  data-portal="../../docs/index.html#curriculum"
+>
+  <main class="stage">
+    <section class="slide active" data-title="封面">
+      <div class="slide-body cover">
+        <div class="cover-kicker">day69_zero/python/zero.py</div>
+        <h1>70B 模型训练为什么单卡 80GB 装不下？<br/>ZeRO-1 / 2 / 3 消除跨卡冗余显存全账本</h1>
+        <p class="cover-sub">
+          混合精度 Adam 训练静态显存高达 <code>16Ψ</code>（<code>2Ψ</code> 参数 + <code>2Ψ</code> 梯度 + <code>12Ψ</code> 优化器状态）；<br/>
+          传统 DDP 每张卡存全量副本，ZeRO 按 Stage 逐步把它们切分到 <code>N</code> 张 GPU 上！
+        </p>
+        <div class="cover-pills">
+          <div class="pill">基线 DDP <strong>16Ψ / 卡</strong></div>
+          <div class="pill">ZeRO-1 / 2 <strong>切优化器 + 梯度 (通信同 DDP)</strong></div>
+          <div class="pill">ZeRO-3 / FSDP <strong>16Ψ / N (通信 1.5×)</strong></div>
+        </div>
+        <div><button class="btn btn-primary" onclick="goToSlide(1)">打开 ZeRO 显存计算器 →</button></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="ZeRO 显存切分交互模拟器">
+      <div class="slide-header">
+        <div class="slide-title">1. 交互精算：对比不同参数规模与卡数下 <span class="accent">每卡静态显存</span></div>
+        <span class="slide-tag">16Ψ = 2Ψ(FP16 Param) + 2Ψ(FP16 Grad) + 12Ψ(Adam FP32)</span>
+      </div>
+      <div class="slide-body">
+        <div class="ctrl-row" style="justify-content:space-between;">
+          <div class="ctrl-row">
+            <button class="pill-tab active" data-model="7.5" type="button">7.5B 模型</button>
+            <button class="pill-tab" data-model="70" type="button">70B 模型</button>
+            <span class="muted" style="margin:0 4px;">|</span>
+            <button class="pill-tab" data-gpus="4" type="button">4 卡</button>
+            <button class="pill-tab active" data-gpus="8" type="button">8 卡</button>
+            <button class="pill-tab" data-gpus="64" type="button">64 卡</button>
+          </div>
+          <span class="txn-badge txn-good" id="zeroBaseBadge">DDP 单卡基线：120.0 GB</span>
+        </div>
+
+        <div class="card" id="zeroBarsBox" style="gap:12px;"></div>
+
+        <div class="tip-bar" id="zeroTipBox" style="font-size:13px;"></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="通信代价与工程选型">
+      <div class="slide-header">
+        <div class="slide-title">2. 为什么 ZeRO-1/2 几乎“零通信代价”，而 ZeRO-3 需要 <code>1.5×</code> 通信？</div>
+        <span class="slide-tag">day69_zero × day77_fsdp</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>ZeRO-1 / ZeRO-2（用 ReduceScatter + AllGather 换 AllReduce）</h3>
+            <p class="muted">AllReduce 本质上就是 <strong>ReduceScatter（2Ψ 梯度归约分片）+ AllGather（2Ψ 参数聚合）</strong>。所以 ZeRO-1/2 总通信量仍是 <code>2Ψ</code>，和 DDP 完全一样，却立省掉 75%~87.5% 的静态显存！</p>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-amber"></span>ZeRO-3 / PyTorch FSDP（切分参数本身）</h3>
+            <p class="muted">前向每层都要先 <code>AllGather(2Ψ)</code> 拉参数算完即丢，反向重算前再 <code>AllGather(2Ψ)</code> 一次，最后 <code>ReduceScatter(2Ψ)</code> 同步梯度——总通信增至 <code>3Ψ</code>（即 <code>1.5×</code>），需配合异步预取 Overlap 隐藏通信。</p>
+          </div>
+        </div>
+        <div style="text-align:center;"><button class="btn" onclick="goToSlide(0)">↺ 回到首页</button></div>
+      </div>
+    </section>
+  </main>
+
+<script src="../../docs/assets/slides-kit/slides.js"></script>
+<script>
+  let modelB = 7.5;
+  let gpus = 8;
+
+  function renderZero() {
+    document.querySelectorAll('[data-model]').forEach(b => b.classList.toggle('active', Number(b.dataset.model) === modelB));
+    document.querySelectorAll('[data-gpus]').forEach(b => b.classList.toggle('active', Number(b.dataset.gpus) === gpus));
+
+    // 1B 参数：FP16=2GB, Grad=2GB, Adam FP32(master+m+v)=12GB
+    const pTotal = modelB * 2;
+    const gTotal = modelB * 2;
+    const oTotal = modelB * 12;
+    const ddpTotal = pTotal + gTotal + oTotal;
+
+    document.getElementById('zeroBaseBadge').textContent = `DDP 单卡基线：${ddpTotal.toFixed(1)} GB`;
+
+    const stages = [
+      { name: 'DDP (Stage 0)', p: pTotal, g: gTotal, o: oTotal, comm: '1.0× (AllReduce)' },
+      { name: 'ZeRO-1 (切优化器)', p: pTotal, g: gTotal, o: oTotal / gpus, comm: '1.0×' },
+      { name: 'ZeRO-2 (切优化器+梯度)', p: pTotal, g: gTotal / gpus, o: oTotal / gpus, comm: '1.0×' },
+      { name: 'ZeRO-3 / FSDP (全切分)', p: pTotal / gpus, g: gTotal / gpus, o: oTotal / gpus, comm: '1.5×' },
+    ];
+
+    const box = document.getElementById('zeroBarsBox');
+    box.innerHTML = stages.map(st => {
+      const tot = st.p + st.g + st.o;
+      const wp = (st.p / ddpTotal) * 100;
+      const wg = (st.g / ddpTotal) * 100;
+      const wo = (st.o / ddpTotal) * 100;
+      const fit80 = tot <= 70 ? '✅ 80GB卡可容纳(含余量)' : '❌ 超出单卡80GB';
+      return `
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;flex-wrap:wrap;gap:6px;">
+            <strong>${st.name}</strong>
+            <span class="mono">总计 <strong>${tot.toFixed(2)} GB</strong> (P=${st.p.toFixed(1)} + G=${st.g.toFixed(1)} + O=${st.o.toFixed(1)}) · 通信 ${st.comm} · ${fit80}</span>
+          </div>
+          <div class="mem-stack">
+            <div class="seg-p" style="width:${wp}%">${wp > 6 ? 'P' : ''}</div>
+            <div class="seg-g" style="width:${wg}%">${wg > 6 ? 'G' : ''}</div>
+            <div class="seg-o" style="width:${wo}%">${wo > 8 ? 'Adam States' : ''}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const z3 = (ddpTotal / gpus).toFixed(2);
+    document.getElementById('zeroTipBox').innerHTML =
+      `📊 <strong>${modelB}B 模型 × ${gpus} 卡：</strong>ZeRO-3 将每卡静态显存从 <strong>${ddpTotal.toFixed(1)} GB</strong> 压低至 <strong>${z3} GB</strong>（直接缩减 ${gpus} 倍，省下空间留给大 Batch 与长上下文激活值）。`;
+  }
+
+  document.querySelectorAll('[data-model]').forEach(b => b.onclick = () => { modelB = Number(b.dataset.model); renderZero(); });
+  document.querySelectorAll('[data-gpus]').forEach(b => b.onclick = () => { gpus = Number(b.dataset.gpus); renderZero(); });
+  renderZero();
+</script>
+</body>
+</html>

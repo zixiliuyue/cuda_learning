@@ -52,3 +52,10 @@ bash build.sh
 
 1. 在 `gemm_wmma_double_buffer_kernel` 中把单个 Block 从 `1` 个 Warp（`16x16`）扩充为 `4` 个 Warp（`32x32`），增大算术强度、复用更多共享内存数据。
 2. 对矩阵规模扩大到 `2048x2048x2048`，用 `ncu` 观察 `sm__inst_executed_pipe_tensor.avg.pct_of_peak_sustained_active` 指标。
+
+---
+
+## 图解与交互演示
+
+> 🎬 **交互式演示 PPT**：[打开 Day 91 Tensor Core WMMA 与 cp.async 双缓冲流水演示](assets/day91_wmma_cpasync_slides.html)（对比单缓冲串行与 `cp.async` 乒乓双缓冲时间轴及 PTX 原语语义）。
+

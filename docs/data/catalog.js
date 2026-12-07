@@ -3,8 +3,8 @@
 window.REPO_CATALOG = {
   "meta": {
     "projectName": "CUDA & AI Infra 工程知识库",
-    "repoPath": "cuda_learning",
-    "generatedDate": "2026-12-06",
+    "repoPath": "cuda_learning-wt-visual-docs",
+    "generatedDate": "2026-12-07",
     "targetHardware": "NVIDIA RTX 5060 Ti 16GB (Blackwell · sm_120)",
     "cudaSupport": "CUDA 12.8 ~ 13.x（已在 CUDA 13.1 + VS 2022 实测）",
     "platforms": "Windows 11 (NMake / CMake) · WSL2 / Linux · macOS (Python)",
@@ -22,8 +22,11 @@ window.REPO_CATALOG = {
     "nmakeDays": 94,
     "topicDocs": 94,
     "anchorDocs": 20,
-    "testFiles": 11,
-    "testCases": 38,
+    "slidesCount": 16,
+    "slidesPages": 59,
+    "diagramsCount": 10,
+    "testFiles": 12,
+    "testCases": 42,
     "commonKernels": 4,
     "commonHeaders": 4,
     "pitfallCount": 22,
@@ -308,6 +311,15 @@ window.REPO_CATALOG = {
         "path": "day01_hello_cuda/CUDA-进阶专题-NVCC编译管线与PTX-SASS机制.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [
+        {
+          "name": "nvcc_pipeline.svg",
+          "title": "NVCC 异构编译管线与 PTX / SASS 执行架构",
+          "path": "day01_hello_cuda/assets/nvcc_pipeline.svg",
+          "ext": "svg"
+        }
+      ],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -362,6 +374,21 @@ window.REPO_CATALOG = {
         "path": "day02_vector_add/CUDA-GPU架构核心概念问答总结.md",
         "isAnchor": true
       },
+      "slides": [],
+      "diagrams": [
+        {
+          "name": "cuda_io_paths.svg",
+          "title": "存储介质到 GPU 显存的三条物理 I/O 路径对比架构图",
+          "path": "day02_vector_add/assets/cuda_io_paths.svg",
+          "ext": "svg"
+        },
+        {
+          "name": "llm_data_pipeline.svg",
+          "title": "现代大模型训练海量数据读取全景架构图（TB ~ PB 级数据流与异步掩盖）",
+          "path": "day02_vector_add/assets/llm_data_pipeline.svg",
+          "ext": "svg"
+        }
+      ],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -416,6 +443,24 @@ window.REPO_CATALOG = {
         "path": "day03_matrix_add/CUDA-进阶专题-PCIe传输与UnifiedMemory缺页迁移.md",
         "isAnchor": false
       },
+      "slides": [
+        {
+          "name": "day03_memory_slides.html",
+          "title": "矩阵加法：二维线程与一维内存映射关系",
+          "path": "day03_matrix_add/day03_memory_slides.html",
+          "slideCount": 7,
+          "sections": [
+            "封面",
+            "二维逻辑与一维物理内存",
+            "二维线程映射",
+            "合并访存动画对比",
+            "一维 vs 二维线程对比",
+            "显式内存 vs 统一内存",
+            "总结与速查"
+          ]
+        }
+      ],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -470,6 +515,22 @@ window.REPO_CATALOG = {
         "path": "day04_matrix_transpose/CUDA-专题1-共享内存与银行冲突（Bank Conflict）.md",
         "isAnchor": true
       },
+      "slides": [
+        {
+          "name": "day04_bank_conflict_slides.html",
+          "title": "矩阵转置：合并写入与 Shared Memory 银行冲突消除",
+          "path": "day04_matrix_transpose/assets/day04_bank_conflict_slides.html",
+          "slideCount": 5,
+          "sections": [
+            "封面",
+            "朴素转置的访存不对称",
+            "Shared Memory 坐标旋转",
+            "32-Bank 银行冲突模拟器",
+            "模板实现与工程速查"
+          ]
+        }
+      ],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -524,6 +585,15 @@ window.REPO_CATALOG = {
         "path": "day05_device_query/CUDA-进阶专题-GPU硬件参数与理论性能算账.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [
+        {
+          "name": "gpu_architecture_hierarchy.svg",
+          "title": "GPU 硬件存储层次、SM 计算资源与带宽阶梯",
+          "path": "day05_device_query/assets/gpu_architecture_hierarchy.svg",
+          "ext": "svg"
+        }
+      ],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -579,6 +649,21 @@ window.REPO_CATALOG = {
         "path": "day06_tiled_matmul/CUDA-专题-GEMM性能优化七重境界.md",
         "isAnchor": true
       },
+      "slides": [
+        {
+          "name": "day06_tiled_matmul_slides.html",
+          "title": "Tiled 矩阵乘法：Shared Memory 分块复用原理",
+          "path": "day06_tiled_matmul/assets/day06_tiled_matmul_slides.html",
+          "slideCount": 4,
+          "sections": [
+            "封面",
+            "Naive 版访存瓶颈",
+            "分块滑窗动画",
+            "越界填零与源码总结"
+          ]
+        }
+      ],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -634,6 +719,20 @@ window.REPO_CATALOG = {
         "path": "day07_coalesced_access/CUDA-进阶专题-L1-L2缓存行与32B扇区访存剖析.md",
         "isAnchor": false
       },
+      "slides": [
+        {
+          "name": "day07_coalesced_access_slides.html",
+          "title": "全局内存合并访存：32B Sector 与 Stride 事务剖析",
+          "path": "day07_coalesced_access/assets/day07_coalesced_access_slides.html",
+          "slideCount": 3,
+          "sections": [
+            "封面",
+            "Stride 与 Sector 事务模拟器",
+            "行优先 vs 列优先与总结"
+          ]
+        }
+      ],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -689,6 +788,20 @@ window.REPO_CATALOG = {
         "path": "day08_occupancy/CUDA-专题-寄存器分配与Occupancy深度权衡.md",
         "isAnchor": true
       },
+      "slides": [
+        {
+          "name": "day08_occupancy_slides.html",
+          "title": "寄存器分配与 SM Occupancy 深度权衡",
+          "path": "day08_occupancy/assets/day08_occupancy_slides.html",
+          "slideCount": 3,
+          "sections": [
+            "封面",
+            "SM 资源限制交互计算器",
+            "__launch_bounds__ 与溢出代价"
+          ]
+        }
+      ],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -744,6 +857,21 @@ window.REPO_CATALOG = {
         "path": "day09_reduction/CUDA-专题-Warp级原语与现代无锁并行归约.md",
         "isAnchor": true
       },
+      "slides": [
+        {
+          "name": "day09_reduction_slides.html",
+          "title": "并行归约：Shared Memory 树形折半与 Warp Shuffle 原语",
+          "path": "day09_reduction/assets/day09_reduction_slides.html",
+          "slideCount": 4,
+          "sections": [
+            "封面",
+            "三代归约方案对比",
+            "树形折半与 Shuffle 步进动画",
+            "两阶段与浮点容差总结"
+          ]
+        }
+      ],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -799,6 +927,21 @@ window.REPO_CATALOG = {
         "path": "day10_streams/CUDA-专题-CUDA流隐式同步陷阱与硬件拷贝引擎.md",
         "isAnchor": true
       },
+      "slides": [
+        {
+          "name": "day10_streams_slides.html",
+          "title": "CUDA Streams：异步拷贝与计算流重叠流水线",
+          "path": "day10_streams/assets/day10_streams_slides.html",
+          "slideCount": 4,
+          "sections": [
+            "封面",
+            "硬件引擎并发原理",
+            "交互甘特图对比",
+            "流间同步与常见陷阱"
+          ]
+        }
+      ],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -854,6 +997,8 @@ window.REPO_CATALOG = {
         "path": "day11_constant_texture/CUDA-进阶专题-常量广播缓存与纹理2D空间局部性.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -909,6 +1054,8 @@ window.REPO_CATALOG = {
         "path": "day12_dynamic_parallel/CUDA-进阶专题-动态并行设备端队列与尾启动演进.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -963,6 +1110,8 @@ window.REPO_CATALOG = {
         "path": "day13_cublas/CUDA-进阶专题-cuBLAS与cuBLASLt底层选核与列主序技巧.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1017,6 +1166,8 @@ window.REPO_CATALOG = {
         "path": "day14_cufft/CUDA-进阶专题-cuFFT算法规划与Batch性能调优.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1071,6 +1222,8 @@ window.REPO_CATALOG = {
         "path": "day15_image_filter/CUDA-进阶专题-2D卷积Halo边界策略与算法演进.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1125,6 +1278,8 @@ window.REPO_CATALOG = {
         "path": "day16_sort/CUDA-进阶专题-GPU并行排序体系与RadixSort底层.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1179,6 +1334,15 @@ window.REPO_CATALOG = {
         "path": "day17_scan/CUDA-进阶专题-前缀和演进与DecoupledLookBack单趟扫描.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [
+        {
+          "name": "blelloch_scan_and_lookback.svg",
+          "title": "Blelloch 两趟树形 Scan 与单趟 Decoupled Look-back 演进",
+          "path": "day17_scan/assets/blelloch_scan_and_lookback.svg",
+          "ext": "svg"
+        }
+      ],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1233,6 +1397,8 @@ window.REPO_CATALOG = {
         "path": "day18_graph_bfs/CUDA-进阶专题-不规则图计算负载均衡与Frontier扩展.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1287,6 +1453,8 @@ window.REPO_CATALOG = {
         "path": "day19_monte_carlo/CUDA-进阶专题-GPU伪随机数独立性与Philox引擎剖析.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1341,6 +1509,8 @@ window.REPO_CATALOG = {
         "path": "day20_performance_tuning/CUDA-进阶专题-APOD系统化性能调优方法论.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1396,6 +1566,8 @@ window.REPO_CATALOG = {
         "path": "day21_pytorch_extension/CUDA-进阶专题-PyTorch扩展构建机制与ABI兼容实战.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1451,6 +1623,8 @@ window.REPO_CATALOG = {
         "path": "day22_numba/CUDA-进阶专题-Numba编译栈与Python写Kernel边界.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1506,6 +1680,8 @@ window.REPO_CATALOG = {
         "path": "day23_opencv_cuda/CUDA-进阶专题-OpenCV-GpuMat内存对齐与异步流流水线.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1561,6 +1737,8 @@ window.REPO_CATALOG = {
         "path": "day24_tensorrt/CUDA-进阶专题-TensorRT图优化器与Tactic引擎内幕.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1616,6 +1794,8 @@ window.REPO_CATALOG = {
         "path": "day25_multi_gpu/CUDA-进阶专题-单机多卡拓扑P2P与NUMA亲和性.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1671,6 +1851,8 @@ window.REPO_CATALOG = {
         "path": "day26_amp_training/CUDA-进阶专题-混合精度浮点格式与动态LossScaling底层.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1725,6 +1907,8 @@ window.REPO_CATALOG = {
         "path": "day27_nbody/CUDA-进阶专题-粒子模拟空间剖分与BarnesHut进阶.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1779,6 +1963,8 @@ window.REPO_CATALOG = {
         "path": "day28_raytracing/CUDA-进阶专题-GPU光追发散治理与Wavefront架构.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1833,6 +2019,8 @@ window.REPO_CATALOG = {
         "path": "day29_inference_engine/CUDA-进阶专题-静态计算图推理引擎显存复用与调度.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1887,6 +2075,8 @@ window.REPO_CATALOG = {
         "path": "day30_summary/CUDA-进阶专题-GPU微架构演进全景（Volta到Blackwell）.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1942,6 +2132,21 @@ window.REPO_CATALOG = {
         "path": "day31_flash_attention/CUDA-专题-FlashAttention演进全景（v1到v3与数学推导）.md",
         "isAnchor": true
       },
+      "slides": [
+        {
+          "name": "day31_flash_attention_slides.html",
+          "title": "FlashAttention：SRAM Tiling 与 Online Softmax 步进图解",
+          "path": "day31_flash_attention/assets/day31_flash_attention_slides.html",
+          "slideCount": 4,
+          "sections": [
+            "封面",
+            "标准 Attention 的 HBM 瓶颈",
+            "Online Softmax 步进模拟器",
+            "CUDA 手写 vs Triton 实现"
+          ]
+        }
+      ],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -1997,6 +2202,8 @@ window.REPO_CATALOG = {
         "path": "day32_cusparse/CUDA-进阶专题-稀疏矩阵格式全景与2比4结构化稀疏.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -2052,6 +2259,8 @@ window.REPO_CATALOG = {
         "path": "day33_cuda_ipc/CUDA-进阶专题-CUDA-IPC跨进程显存共享与同步边界.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -2107,6 +2316,8 @@ window.REPO_CATALOG = {
         "path": "day34_memory_pool/CUDA-专题-CUDA显存分配器内幕与碎片治理.md",
         "isAnchor": true
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -2162,6 +2373,8 @@ window.REPO_CATALOG = {
         "path": "day35_nsight_profiling/CUDA-专题-Roofline建模与Nsight-WarpStall诊断心法.md",
         "isAnchor": true
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -2216,6 +2429,15 @@ window.REPO_CATALOG = {
         "path": "day36_pybind11_cuda/CUDA-进阶专题-pybind11零拷贝DLPack与GIL释放工程.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [
+        {
+          "name": "python_cuda_bindings.svg",
+          "title": "Python 与 CUDA C++ 互操作封装架构对比",
+          "path": "day36_pybind11_cuda/assets/python_cuda_bindings.svg",
+          "ext": "svg"
+        }
+      ],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -2270,6 +2492,8 @@ window.REPO_CATALOG = {
         "path": "day37_ctypes_cuda/CUDA-进阶专题-ctypes-C-ABI边界与跨平台动态库实践.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -2324,6 +2548,8 @@ window.REPO_CATALOG = {
         "path": "day38_cython_cuda/CUDA-进阶专题-Cython混合编程MemoryView与三方案横评.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -2382,6 +2608,8 @@ window.REPO_CATALOG = {
         "path": "day39_nccl_allreduce/CUDA-进阶专题-NCCL通信原语语义与多流死锁避坑.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -2432,6 +2660,8 @@ window.REPO_CATALOG = {
         "path": "day40_pytorch_cuda_extension/CUDA-专题-PyTorch分发器ATen布局与CUDA扩展避坑.md",
         "isAnchor": true
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/layer_norm_backward.cu",
         "src/layer_norm_forward.cu",
@@ -2498,6 +2728,8 @@ window.REPO_CATALOG = {
         "path": "day41_triton_intro/CUDA-专题-Triton编译器幕后与Block级编程心法.md",
         "isAnchor": true
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/triton_intro.py"
@@ -2545,6 +2777,8 @@ window.REPO_CATALOG = {
         "path": "day42_triton_matmul/CUDA-进阶专题-Triton-GEMM的L2Swizzle与Autotune调参法则.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/triton_matmul.py"
@@ -2592,6 +2826,8 @@ window.REPO_CATALOG = {
         "path": "day43_triton_fused/CUDA-进阶专题-Triton片上归约与数值稳定性精解.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/triton_fused.py"
@@ -2639,6 +2875,8 @@ window.REPO_CATALOG = {
         "path": "day44_triton_flash_attn/CUDA-进阶专题-Triton-FlashAttention因果掩码与反向设计.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/triton_flash_attn.py"
@@ -2686,6 +2924,8 @@ window.REPO_CATALOG = {
         "path": "day45_triton_fused_mlp/CUDA-进阶专题-Fused-MLP前反向融合不对称性解析.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/triton_fused_mlp.py"
@@ -2733,6 +2973,8 @@ window.REPO_CATALOG = {
         "path": "day46_triton_torch_integration/CUDA-进阶专题-Triton接入torch-compile与FakeTensor规范.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/triton_torch_integration.py"
@@ -2780,6 +3022,8 @@ window.REPO_CATALOG = {
         "path": "day47_triton_summary/CUDA-进阶专题-工业级算子研发ROI选型决策框架.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/triton_summary.py"
@@ -2828,6 +3072,8 @@ window.REPO_CATALOG = {
         "path": "day48_transformer_decoder/CUDA-进阶专题-Prefill与Decode计算本质与算术强度对比.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/transformer_decoder.py"
@@ -2876,6 +3122,20 @@ window.REPO_CATALOG = {
         "path": "day49_kv_cache/CUDA-进阶专题-KV-Cache显存精算与MHA到MLA压缩演进.md",
         "isAnchor": false
       },
+      "slides": [
+        {
+          "name": "day49_kv_cache_slides.html",
+          "title": "KV Cache：从 O(T²) 重复重算到 O(T) 增量 Decode",
+          "path": "day49_kv_cache/assets/day49_kv_cache_slides.html",
+          "slideCount": 3,
+          "sections": [
+            "封面",
+            "无 Cache vs 有 Cache 生成步进",
+            "KV 显存精算与压缩演进"
+          ]
+        }
+      ],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/kv_cache.py"
@@ -2924,6 +3184,21 @@ window.REPO_CATALOG = {
         "path": "day50_paged_attention/CUDA-专题-LLM推理显存管理全景与PagedAttention.md",
         "isAnchor": true
       },
+      "slides": [
+        {
+          "name": "day50_paged_attention_slides.html",
+          "title": "PagedAttention：虚拟块表与物理 KVBlockPool 管理",
+          "path": "day50_paged_attention/assets/day50_paged_attention_slides.html",
+          "slideCount": 4,
+          "sections": [
+            "封面",
+            "连续分配碎片痛点",
+            "交互式 KVBlockPool 分配器",
+            "Prefix Caching 与 Copy-on-Write"
+          ]
+        }
+      ],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/paged_attention.py"
@@ -2972,6 +3247,15 @@ window.REPO_CATALOG = {
         "path": "day51_dynamic_batching/CUDA-专题-ContinuousBatching与PD分离架构权衡.md",
         "isAnchor": true
       },
+      "slides": [],
+      "diagrams": [
+        {
+          "name": "continuous_batching.svg",
+          "title": "Static Batching 队头阻塞 vs Continuous Batching 迭代级调度",
+          "path": "day51_dynamic_batching/assets/continuous_batching.svg",
+          "ext": "svg"
+        }
+      ],
       "cuFiles": [],
       "pyFiles": [
         "python/dynamic_batching.py"
@@ -3020,6 +3304,8 @@ window.REPO_CATALOG = {
         "path": "day52_sampling/CUDA-进阶专题-大词表GPU采样瓶颈与拒绝采样优化.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/sampling.py"
@@ -3068,6 +3354,8 @@ window.REPO_CATALOG = {
         "path": "day53_inference_quant/CUDA-进阶专题-推理权重量化与KV-Cache量化精度诊断.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/inference_quant.py"
@@ -3116,6 +3404,8 @@ window.REPO_CATALOG = {
         "path": "day54_fused_inference/CUDA-专题3-算子融合（Kernel Fusion）实战案例.md",
         "isAnchor": true
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/fused_inference.py"
@@ -3164,6 +3454,15 @@ window.REPO_CATALOG = {
         "path": "day55_speculative_decoding/CUDA-进阶专题-投机解码数学证明与树形验证演进.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [
+        {
+          "name": "speculative_decoding.svg",
+          "title": "Speculative Decoding 投机解码流程与无偏拒绝采样",
+          "path": "day55_speculative_decoding/assets/speculative_decoding.svg",
+          "ext": "svg"
+        }
+      ],
       "cuFiles": [],
       "pyFiles": [
         "python/speculative_decoding.py"
@@ -3212,6 +3511,8 @@ window.REPO_CATALOG = {
         "path": "day56_inference_serving/CUDA-进阶专题-LLM服务化排队论显存抢占与过载保护.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/inference_serving.py"
@@ -3260,6 +3561,8 @@ window.REPO_CATALOG = {
         "path": "day57_vllm_trtllm/CUDA-进阶专题-主流LLM推理引擎深度横评与选型.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/vllm_trtllm.py"
@@ -3308,6 +3611,8 @@ window.REPO_CATALOG = {
         "path": "day58_mini_llm_engine/CUDA-进阶专题-推理引擎工程红线与端到端Benchmark口径.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/mini_llm_engine.py"
@@ -3355,6 +3660,15 @@ window.REPO_CATALOG = {
         "path": "day59_quant_basics/CUDA-进阶专题-定点量化误差来源与整数矩阵乘展开.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [
+        {
+          "name": "quantization_overview.svg",
+          "title": "定点量化原理：对称/非对称映射与 Per-Tensor vs Per-Channel 离群值隔离",
+          "path": "day59_quant_basics/assets/quantization_overview.svg",
+          "ext": "svg"
+        }
+      ],
       "cuFiles": [],
       "pyFiles": [
         "python/quant_basics.py"
@@ -3402,6 +3716,8 @@ window.REPO_CATALOG = {
         "path": "day60_ptq_calibration/CUDA-进阶专题-PTQ校准算法深挖与长尾精度保障.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/ptq_calibration.py"
@@ -3449,6 +3765,8 @@ window.REPO_CATALOG = {
         "path": "day61_qat/CUDA-进阶专题-QAT梯度流STE与BN折叠工程陷阱.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/qat.py"
@@ -3496,6 +3814,8 @@ window.REPO_CATALOG = {
         "path": "day62_llm_quant/CUDA-专题-大模型低比特量化底层剖析与演进.md",
         "isAnchor": true
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/llm_quant.py"
@@ -3543,6 +3863,8 @@ window.REPO_CATALOG = {
         "path": "day63_pruning/CUDA-进阶专题-剪枝硬件加速真相与2比4半结构化稀疏.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/pruning.py"
@@ -3590,6 +3912,8 @@ window.REPO_CATALOG = {
         "path": "day64_distillation/CUDA-进阶专题-知识蒸馏损失函数与LLM在线蒸馏实践.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/distillation.py"
@@ -3637,6 +3961,8 @@ window.REPO_CATALOG = {
         "path": "day65_tensorrt_deep/CUDA-进阶专题-TensorRT自定义PluginV3与动态Shape排错.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/tensorrt_deep.py"
@@ -3684,6 +4010,8 @@ window.REPO_CATALOG = {
         "path": "day66_edge_deploy/CUDA-进阶专题-端侧部署硬约束与推理运行时选型.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/edge_deploy.py"
@@ -3731,6 +4059,8 @@ window.REPO_CATALOG = {
         "path": "day67_distributed_basics/CUDA-进阶专题-分布式进程组初始化与Hang排查套路.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/distributed_basics.py"
@@ -3778,6 +4108,8 @@ window.REPO_CATALOG = {
         "path": "day68_ddp/CUDA-进阶专题-DDP梯度分桶Hook机制与性能陷阱.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/ddp.py"
@@ -3825,6 +4157,20 @@ window.REPO_CATALOG = {
         "path": "day69_zero/CUDA-专题-大模型训练显存账本与ZeRO-FSDP通信精算.md",
         "isAnchor": true
       },
+      "slides": [
+        {
+          "name": "day69_zero_slides.html",
+          "title": "ZeRO-1 / ZeRO-2 / ZeRO-3 显存账本与通信切分",
+          "path": "day69_zero/assets/day69_zero_slides.html",
+          "slideCount": 3,
+          "sections": [
+            "封面",
+            "ZeRO 显存切分交互模拟器",
+            "通信代价与工程选型"
+          ]
+        }
+      ],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/zero.py"
@@ -3872,6 +4218,8 @@ window.REPO_CATALOG = {
         "path": "day70_tensor_parallel/CUDA-进阶专题-Megatron张量并行数学等价与通信消除.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/tensor_parallel.py"
@@ -3919,6 +4267,8 @@ window.REPO_CATALOG = {
         "path": "day71_pipeline_parallel/CUDA-进阶专题-流水线并行气泡率推导与调度演进.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/pipeline_parallel.py"
@@ -3966,6 +4316,8 @@ window.REPO_CATALOG = {
         "path": "day72_sequence_parallel/CUDA-进阶专题-序列并行与长上下文ContextParallel辨析.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/sequence_parallel.py"
@@ -4013,6 +4365,8 @@ window.REPO_CATALOG = {
         "path": "day73_moe/CUDA-进阶专题-MoE专家并行AllToAll瓶颈与GroupedGEMM.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/moe.py"
@@ -4060,6 +4414,20 @@ window.REPO_CATALOG = {
         "path": "day74_3d_parallel/CUDA-专题-3D与4D混合并行硬件拓扑映射法则.md",
         "isAnchor": true
       },
+      "slides": [
+        {
+          "name": "day74_3d_parallel_slides.html",
+          "title": "3D 混合并行 (DP × TP × PP) 拓扑映射与硬件亲和法则",
+          "path": "day74_3d_parallel/assets/day74_3d_parallel_slides.html",
+          "slideCount": 3,
+          "sections": [
+            "封面",
+            "8 卡 3D 拓扑与通信权衡模拟器",
+            "1F1B 流水线气泡与拓扑黄金法则"
+          ]
+        }
+      ],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/hybrid_parallel.py"
@@ -4107,6 +4475,8 @@ window.REPO_CATALOG = {
         "path": "day75_gradient_checkpoint/CUDA-进阶专题-选择性激活重计算与显存算力帕累托前沿.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/gradient_checkpoint.py"
@@ -4154,6 +4524,8 @@ window.REPO_CATALOG = {
         "path": "day76_megatron/CUDA-进阶专题-Megatron-LM工业级架构与DistributedOptimizer.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/megatron.py"
@@ -4201,6 +4573,8 @@ window.REPO_CATALOG = {
         "path": "day77_fsdp/CUDA-进阶专题-FSDP到FSDP2-DTensor架构演进剖析.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/fsdp.py"
@@ -4248,6 +4622,8 @@ window.REPO_CATALOG = {
         "path": "day78_overlap/CUDA-进阶专题-计算通信重叠极限艺术与SM抢占治理.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/overlap.py"
@@ -4295,6 +4671,8 @@ window.REPO_CATALOG = {
         "path": "day79_train_profiling/CUDA-进阶专题-万卡集群MFU精算与Straggler慢节点定位.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/train_profiling.py"
@@ -4342,6 +4720,8 @@ window.REPO_CATALOG = {
         "path": "day80_multicard_training/CUDA-进阶专题-扩展性评估方法论与全局Batch缩放律.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/multicard_training.py"
@@ -4389,6 +4769,20 @@ window.REPO_CATALOG = {
         "path": "day81_nccl_algorithms/CUDA-专题-NCCL集合通信算法底层与AlphaBeta推导.md",
         "isAnchor": true
       },
+      "slides": [
+        {
+          "name": "day81_nccl_algorithms_slides.html",
+          "title": "NCCL Ring AllReduce：Scatter-Reduce + AllGather 两阶段剖析",
+          "path": "day81_nccl_algorithms/assets/day81_nccl_algorithms_slides.html",
+          "slideCount": 3,
+          "sections": [
+            "封面",
+            "Ring AllReduce 两阶段动画",
+            "Alpha-Beta 模型与 Tree vs Ring"
+          ]
+        }
+      ],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/nccl_algorithms.py"
@@ -4436,6 +4830,8 @@ window.REPO_CATALOG = {
         "path": "day82_interconnect/CUDA-进阶专题-GPU互联拓扑NVLink与RDMA拥塞控制深潜.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/interconnect.py"
@@ -4483,6 +4879,8 @@ window.REPO_CATALOG = {
         "path": "day83_cutlass/CUDA-进阶专题-CUTLASS与CuTe代数Layout编程抽象.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/cutlass_intro.py"
@@ -4530,6 +4928,8 @@ window.REPO_CATALOG = {
         "path": "day84_checkpoint/CUDA-进阶专题-万亿参数异步Checkpoint与快恢复RTO工程.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/checkpoint.py"
@@ -4577,6 +4977,15 @@ window.REPO_CATALOG = {
         "path": "day85_storage/CUDA-进阶专题-大规模训练数据管道与小文件元数据风暴治理.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [
+        {
+          "name": "checkpoint_and_gds_io.svg",
+          "title": "大模型存储 I/O 治理：消除 MDS 元数据风暴、多进程预取与 Checkpoint GDS 直写",
+          "path": "day85_storage/assets/checkpoint_and_gds_io.svg",
+          "ext": "svg"
+        }
+      ],
       "cuFiles": [],
       "pyFiles": [
         "python/storage.py"
@@ -4624,6 +5033,8 @@ window.REPO_CATALOG = {
         "path": "day86_gpudirect_storage/CUDA-进阶专题-GPUDirectStorage零拷贝IO路径剖析.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/gpudirect_storage.py"
@@ -4671,6 +5082,8 @@ window.REPO_CATALOG = {
         "path": "day87_pytorch_internals/CUDA-进阶专题-PyTorch-C10-ATen内核与Autograd钩子机制.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/pytorch_internals.py"
@@ -4718,6 +5131,8 @@ window.REPO_CATALOG = {
         "path": "day88_troubleshooting/CUDA-进阶专题-生产GPU故障诊断手册（Xid-Watchdog-NaN）.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/troubleshooting.py"
@@ -4765,6 +5180,8 @@ window.REPO_CATALOG = {
         "path": "day89_domestic_chips/CUDA-进阶专题-异构与国产AI芯片迁移架构映射指南.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/domestic_chips.py"
@@ -4812,6 +5229,8 @@ window.REPO_CATALOG = {
         "path": "day90_capstone/CUDA-进阶专题-AI-Infra能力图谱与简历级项目量化呈现.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [],
       "pyFiles": [
         "python/capstone.py"
@@ -4860,6 +5279,20 @@ window.REPO_CATALOG = {
         "path": "day91_tensor_core_wmma/CUDA-专题2-双缓冲流水线实战（CUDA与Ascend C）.md",
         "isAnchor": true
       },
+      "slides": [
+        {
+          "name": "day91_wmma_cpasync_slides.html",
+          "title": "Tensor Core WMMA 与 sm_80+ cp.async 双缓冲异步流水",
+          "path": "day91_tensor_core_wmma/assets/day91_wmma_cpasync_slides.html",
+          "slideCount": 3,
+          "sections": [
+            "封面",
+            "为什么需要 cp.async 与双缓冲",
+            "核心 PTX 原语与同步语义"
+          ]
+        }
+      ],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -4914,6 +5347,20 @@ window.REPO_CATALOG = {
         "path": "day92_cuda_graph/CUDA-专题-消除CPU-Launch-Bound与CUDA-Graph工程实践.md",
         "isAnchor": true
       },
+      "slides": [
+        {
+          "name": "day92_cuda_graph_slides.html",
+          "title": "CUDA Graph：Stream Capture 与单次 Replay 消除 Launch 开销",
+          "path": "day92_cuda_graph/assets/day92_cuda_graph_slides.html",
+          "slideCount": 3,
+          "sections": [
+            "封面",
+            "Launch Bound vs Graph Replay 时间轴",
+            "静态显存契约与工程注意点"
+          ]
+        }
+      ],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -4964,6 +5411,8 @@ window.REPO_CATALOG = {
         "path": "day93_ai_code_review_lab/CUDA-进阶专题-AI生成CUDA代码的系统化审阅与Sanitizer门禁.md",
         "isAnchor": false
       },
+      "slides": [],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -5018,6 +5467,20 @@ window.REPO_CATALOG = {
         "path": "day94_paged_attention_cuda/CUDA-进阶专题-原生PagedAttention-Decode算子极致调优.md",
         "isAnchor": false
       },
+      "slides": [
+        {
+          "name": "day94_paged_attention_slides.html",
+          "title": "原生 CUDA PagedAttention Decode 算子：页表寻址 + Warp Online Softmax",
+          "path": "day94_paged_attention_cuda/assets/day94_paged_attention_slides.html",
+          "slideCount": 3,
+          "sections": [
+            "封面",
+            "序列页表与 Warp 执行追踪器",
+            "94天课程完整闭环总结"
+          ]
+        }
+      ],
+      "diagrams": [],
       "cuFiles": [
         "src/main.cu"
       ],
@@ -5098,8 +5561,8 @@ window.REPO_CATALOG = {
     ]
   },
   "tests": {
-    "fileCount": 11,
-    "caseCount": 38,
+    "fileCount": 12,
+    "caseCount": 42,
     "files": [
       {
         "name": "test_build_all.py",
@@ -5155,6 +5618,11 @@ window.REPO_CATALOG = {
         "name": "test_day10_streams.py",
         "path": "tests/test_day10_streams.py",
         "cases": 3
+      },
+      {
+        "name": "test_visual_assets_links.py",
+        "path": "tests/test_visual_assets_links.py",
+        "cases": 4
       }
     ]
   },
@@ -5472,19 +5940,10 @@ window.REPO_CATALOG = {
       "accent": "cuda",
       "desc": "围绕 GPU 理论、实战优化、内存层次、并发流、反模式库、基准测试与性能排障决策树的专题指南。",
       "readme": "Speed-Demon-Cuda/README.md",
-      "chapterCount": 11,
+      "chapterCount": 10,
       "totalFiles": 48,
       "totalMd": 23,
       "chapters": [
-        {
-          "dir": "01_theory",
-          "label": "核心理论",
-          "path": "Speed-Demon-Cuda/01_theory",
-          "fileCount": 0,
-          "mdCount": 0,
-          "codeCount": 0,
-          "samples": []
-        },
         {
           "dir": "02_practice",
           "label": "实操入门",
@@ -6176,7 +6635,7 @@ window.REPO_CATALOG = {
       "problem": "cudaMemcpyAsync 没有真正异步、流水线没有重叠效果；或大量使用页锁定内存后系统变卡、分配失败。",
       "cause": "cudaMemcpyAsync 只有在页锁定（pinned）内存上才是真正异步的；普通可分页内存会退化为同步拷贝。而 pinned 内存不可被换出，占用物理内存，过量分配会拖慢整个系统。",
       "solution": "需要传输/计算重叠时，主机缓冲用 cudaMallocHost / cudaHostAlloc 分配（Numba 用 cuda.pinned_array）。",
-      "ref": "f:\\code\\cuda_learning\\day10_streams\\python\\streams.py、f:\\code\\cuda_learning\\day10_streams\\src\\main.cu。"
+      "ref": "f:\\code\\cuda_learning\\day10_streams\\python\\streams.py、f:\\code\\cuda_learning\\day10_streams\\src\\main.cu · 🎬 多流并发甘特图演示。"
     },
     {
       "id": "3.1",
@@ -6185,7 +6644,7 @@ window.REPO_CATALOG = {
       "problem": "Kernel 逻辑正确但比预期慢很多，nsight 显示全局内存带宽利用率很低。",
       "cause": "同一个 warp（32 线程）访问全局内存时，若地址不连续（跨步、列优先），无法合并为少数几次事务，导致大量带宽被浪费。行优先 vs 列优先访问的性能可相差数倍到数十倍。",
       "solution": "让相邻线程访问相邻地址（data[row * cols + col]，相邻线程处理相邻 col）。",
-      "ref": "f:\\code\\cuda_learning\\day07_coalesced_access\\python\\coalesced_access.py（sum_rows_kernel 合并 vs sum_cols_kernel 非合并）、f:\\code\\cuda_learning\\tests\\test_day07_coalesced.py、f:\\code\\cuda_learning\\day04_matrix_transpose\\。"
+      "ref": "f:\\code\\cuda_learning\\day07_coalesced_access\\python\\coalesced_access.py（sum_rows_kernel 合并 vs sum_cols_kernel 非合并）、f:\\code\\cuda_learning\\tests\\test_day07_coalesced.py、f:\\code\\cuda_learning\\day04_matrix_transpose\\ · 🎬 32B Sector 访存模拟器 · 🎬 32-Bank 银行冲突模拟器。"
     },
     {
       "id": "3.2",
@@ -6194,7 +6653,7 @@ window.REPO_CATALOG = {
       "problem": "共享内存归约 / tiled matmul 中同步过多，Kernel 变慢；甚至在分支内调用 __syncthreads() 导致死锁。",
       "cause": "__syncthreads() 是块内屏障，所有线程都要到达才放行。过度使用增加等待开销；而放在 if 分支内（部分线程不执行）会让屏障永远等不齐，直接挂死。",
       "solution": "只在真正需要保证共享内存可见性的地方同步，去掉冗余屏障。",
-      "ref": "f:\\code\\cuda_learning\\day09_reduction\\src\\main.cu（reduce_shared_kernel 与 reduce_warp_shuffle_kernel 对比）、f:\\code\\cuda_learning\\day06_tiled_matmul\\。"
+      "ref": "f:\\code\\cuda_learning\\day09_reduction\\src\\main.cu（reduce_shared_kernel 与 reduce_warp_shuffle_kernel 对比）、f:\\code\\cuda_learning\\day06_tiled_matmul\\ · 🎬 Warp Shuffle 归约演示 · 🎬 Tiled GEMM 双重同步演示。"
     },
     {
       "id": "3.3",

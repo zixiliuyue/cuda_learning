@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 4: 矩阵转置、合并写入与 Shared Memory Bank Conflict — 交互式演示</title>
+<link rel="stylesheet" href="../../docs/assets/slides-kit/slides.css" />
+<style>
+  .bank-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 5px;
+  }
+  .bank-cell {
+    padding: 6px 4px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-inset);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    text-align: center;
+    transition: all 0.16s ease;
+  }
+  .bank-cell .bk { color: var(--muted); font-size: 9.5px; display: block; }
+  .bank-cell.hit-conflict { background: var(--rose-soft); border-color: var(--rose); font-weight: 700; transform: scale(1.04); }
+  .bank-cell.hit-clean { background: var(--green-soft); border-color: var(--green); font-weight: 700; }
+  .bank-cell.dim { opacity: 0.48; }
+  .bank-bar-wrap {
+    display: grid;
+    grid-template-columns: repeat(16, 1fr);
+    gap: 4px;
+  }
+  .bank-slot {
+    padding: 5px 2px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--bg-inset);
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 10px;
+  }
+  .bank-slot.hot-bad { background: var(--rose); color: #fff; border-color: #fecdd3; font-weight: 800; }
+  .bank-slot.hot-ok { background: var(--green); color: #071202; border-color: #d9f99d; font-weight: 800; }
+  [data-slide-theme="paper"] .bank-slot.hot-ok { color: #ffffff; border-color: var(--green); }
+</style>
+</head>
+<body
+  data-badge="CUDA DAY 04"
+  data-title="矩阵转置：合并写入与 Shared Memory 银行冲突消除"
+  data-portal="../../docs/index.html#curriculum"
+>
+  <main class="stage">
+    <!-- SLIDE 1 -->
+    <section class="slide active" data-title="封面">
+      <div class="slide-body cover">
+        <div class="cover-kicker">day04_matrix_transpose/src/main.cu</div>
+        <h1>从跨步写显存到无冲突 Shared Memory<br/>矩阵转置与 +1 Padding 深度图解</h1>
+        <p class="cover-sub">
+          核心矛盾：转置要求 <code>out[col * H + row] = in[row * W + col]</code>，读写不可能同时全局合并；<br/>
+          用 Shared Memory <code>tile[TILE_DIM][TILE_DIM + PAD]</code> 做片上中转，再用 <code>PAD = 1</code> 消除 32-way Bank Conflict。
+        </p>
+        <div class="cover-pills">
+          <div class="pill">朴素版 <strong>matrix_transpose_kernel</strong></div>
+          <div class="pill">共享内存 <strong>TILE_DIM = 32, BLOCK_ROWS = 8</strong></div>
+          <div class="pill">零冲突秘诀 <strong>tile[32][32 + 1]</strong></div>
+        </div>
+        <div><button class="btn btn-primary" onclick="goToSlide(1)">开始交互图解 →</button></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2 -->
+    <section class="slide" data-title="朴素转置的访存不对称">
+      <div class="slide-header">
+        <div class="slide-title">1. 为什么朴素转置 <span class="rose">读合并、写必跨步</span>？</div>
+        <span class="slide-tag">matrix_transpose_kernel</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>读取输入 <code>in[row * cols + col]</code></h3>
+            <p class="muted">同 Warp 内 <code>threadIdx.x = 0..31</code> 变化对应 <code>col</code> 连续变化，<code>in</code> 的访问是连续 128B 合并事务。</p>
+            <div class="formula-box" style="font-size:12.5px;">
+              tx=0 → in[row*W + 0]<br/>
+              tx=1 → in[row*W + 1]  // 相邻 +4B ✅ 合并读
+            </div>
+          </div>
+          <div class="card" style="border-color: rgba(251,113,133,0.45);">
+            <h3><span class="dot dot-rose"></span>写入输出 <code>out[col * rows + row]</code></h3>
+            <p class="muted">当 <code>col</code> 随 <code>tx</code> 递增时，写入地址每次跨越一整行 <code>rows * 4B</code>（1024×1024 时跨步 4KB）！</p>
+            <div class="formula-box" style="border-left-color: var(--rose); font-size:12.5px;">
+              tx=0 → out[0 * H + row]<br/>
+              tx=1 → out[1 * H + row]  // 跨步 4KB ❌ 32 次分散写事务
+            </div>
+          </div>
+        </div>
+        <div class="tip-bar">
+          💡 <strong>破局思路：</strong>Global Memory 昂贵但 Shared Memory 片上带宽极高。先把一块 <code>32×32</code> 数据<strong>合并读入</strong> Shared Memory，再重新分配线程坐标，让 <code>tx</code> 沿新行<strong>合并写出</strong>！
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3 -->
+    <section class="slide" data-title="Shared Memory 坐标旋转">
+      <div class="slide-header">
+        <div class="slide-title">2. Shared Memory 两步中转：<span class="accent">双端都全局合并</span></div>
+        <span class="slide-tag">tile_block(32, 8) · 每线程 4 行</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>Step A：合并读 Global → 写入 <code>tile</code></h3>
+            <div class="code-block" style="font-size:12px;">
+              int x = blockIdx.x * TILE_DIM + threadIdx.x;<br/>
+              int y = blockIdx.y * TILE_DIM + threadIdx.y;<br/>
+              for (int j = 0; j &lt; TILE_DIM; j += TILE_BLOCK_ROWS) {<br/>
+              &nbsp;&nbsp;tile[threadIdx.y + j][threadIdx.x] = in[(y + j) * cols + x];<br/>
+              }<br/>
+              __syncthreads();
+            </div>
+            <p class="muted"><code>tx</code> 连着 <code>x</code>，Global 读合并；写 <code>tile[ty+j][tx]</code> 时同一行相邻列天然落在不同 Bank。</p>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-green"></span>Step B：转置块坐标 → 读 <code>tile</code> 合并写 Global</h3>
+            <div class="code-block" style="font-size:12px;">
+              // 交换 blockIdx.x 与 blockIdx.y，但仍让 tx 沿新矩阵列方向走<br/>
+              x = blockIdx.y * TILE_DIM + threadIdx.x;<br/>
+              y = blockIdx.x * TILE_DIM + threadIdx.y;<br/>
+              for (int j = 0; j &lt; TILE_DIM; j += TILE_BLOCK_ROWS) {<br/>
+              &nbsp;&nbsp;out[(y + j) * rows + x] = tile[threadIdx.x][threadIdx.y + j];<br/>
+              }
+            </div>
+            <p class="muted">Global 写出完美合并！<strong>新隐患出现</strong>：读 <code>tile[tx][ty + j]</code> 时，<code>tx = 0..31</code> 正在<strong>竖着读同一列</strong>！</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: 核心交互 -->
+    <section class="slide" data-title="32-Bank 银行冲突模拟器">
+      <div class="slide-header">
+        <div class="slide-title">3. 交互实验：<span class="amber">PAD=0 (32-way 冲突)</span> vs <span class="accent">PAD=1 (零冲突)</span></div>
+        <span class="slide-tag">Bank = (row * (32 + PAD) + col) % 32</span>
+      </div>
+      <div class="slide-body">
+        <div class="ctrl-row" style="justify-content:space-between;">
+          <div class="ctrl-row">
+            <button class="pill-tab active" id="btnPad0" type="button">PAD = 0（tile[32][32]）</button>
+            <button class="pill-tab" id="btnPad1" type="button">PAD = 1（tile[32][33]）</button>
+            <button class="btn btn-cyan" id="btnNextCol" type="button">切换读取列 col = <span id="colVal">0</span></button>
+          </div>
+          <span class="txn-badge txn-bad" id="bankStatusBadge">32-way Bank Conflict!</span>
+        </div>
+
+        <div class="grid-2-asym">
+          <div class="card">
+            <h3><span class="dot dot-amber"></span>Tile 前 8×8 子块映射的 Bank 编号</h3>
+            <p class="muted" style="font-size:12px;">以 8 Banks（对应真实硬件 32 Banks 的缩微规律）演示读取第 <code id="curColCode">0</code> 列 <code>tile[tx][col]</code>：</p>
+            <div class="bank-grid" id="miniTileGrid"></div>
+          </div>
+
+          <div class="card">
+            <h3><span class="dot dot-green"></span>硬件 32 Banks 真实命中分布（<code>tx = 0..31</code> 读 <code>tile[tx][col]</code>）</h3>
+            <p class="muted" style="font-size:12px;">下方 32 个格子代表物理 Bank 0~31。若全部线程挤入同一个 Bank，硬件只能串行 32 拍吐出数据：</p>
+            <div class="bank-bar-wrap" id="hwBankBars"></div>
+            <div class="formula-box" id="bankFormulaBox" style="font-size:12.5px; margin-top:4px;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5 -->
+    <section class="slide" data-title="模板实现与工程速查">
+      <div class="slide-header">
+        <div class="slide-title">4. <code>matrix_transpose_shared_kernel&lt;PAD&gt;</code> 关键结论</div>
+        <span class="slide-tag">day04_matrix_transpose</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3><span class="dot dot-green"></span>编译期模板参数一举两得</h3>
+            <div class="code-block" style="font-size:12.5px;">
+              template &lt;int PAD&gt;<br/>
+              __global__ void matrix_transpose_shared_kernel(...) {<br/>
+              &nbsp;&nbsp;__shared__ float tile[TILE_DIM][TILE_DIM + PAD];<br/>
+              &nbsp;&nbsp;...<br/>
+              }<br/>
+              // 调用对比：<br/>
+              matrix_transpose_shared_kernel&lt;0&gt;&lt;&lt;&lt;grid, block&gt;&gt;&gt;(...);<br/>
+              matrix_transpose_shared_kernel&lt;1&gt;&lt;&lt;&lt;grid, block&gt;&gt;&gt;(...);
+            </div>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>核心直觉与调优口诀</h3>
+            <ul style="padding-left:18px; font-size:14px; line-height:1.8;">
+              <li><strong>只多花 128 字节/Block</strong>（32 行 × 1 float），却让同列相邻行的 Bank 编号恒错开 <code>+1</code>，彻底消除 32-way 冲突。</li>
+              <li><strong>每线程 4 行（32×8 线程块）</strong>：用 256 线程覆盖 1024 元素，提高寄存器指令级并行并控制 Block 规模。</li>
+              <li><strong>错误校验闭环</strong>：核函数后紧跟 <code>CHECK_KERNEL_ERROR()</code> 捕获越界与配置错误。</li>
+            </ul>
+          </div>
+        </div>
+        <div style="text-align:center;"><button class="btn" onclick="goToSlide(0)">↺ 回到首页</button></div>
+      </div>
+    </section>
+  </main>
+
+<script src="../../docs/assets/slides-kit/slides.js"></script>
+<script>
+  // Slide 4: 32-Bank 银行冲突模拟器（同步展示 8x8 缩微直观图与真实 32-Bank 硬件分布）
+  let pad = 0;
+  let activeCol = 0;
+  const miniTileGrid = document.getElementById('miniTileGrid');
+  const hwBankBars = document.getElementById('hwBankBars');
+  const bankStatusBadge = document.getElementById('bankStatusBadge');
+  const bankFormulaBox = document.getElementById('bankFormulaBox');
+
+  function renderBankDemo() {
+    document.getElementById('btnPad0').classList.toggle('active', pad === 0);
+    document.getElementById('btnPad1').classList.toggle('active', pad === 1);
+    document.getElementById('colVal').textContent = String(activeCol);
+    document.getElementById('curColCode').textContent = String(activeCol);
+
+    // 8x8 缩微矩阵，按 stride = 8 + pad 映射 8 个 Bank 帮助直觉理解错位效应
+    miniTileGrid.innerHTML = '';
+    const strideMini = 8 + pad;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const bk = (r * strideMini + c) % 8;
+        const el = document.createElement('div');
+        const isHit = c === activeCol;
+        el.className = 'bank-cell ' + (isHit ? (pad === 0 ? 'hit-conflict' : 'hit-clean') : 'dim');
+        el.innerHTML = `(${r},${c})<span class="bk">Bank ${bk}</span>`;
+        el.title = `点击选中第 ${c} 列`;
+        el.style.cursor = 'pointer';
+        el.onclick = () => { activeCol = c; renderBankDemo(); };
+        miniTileGrid.appendChild(el);
+      }
+    }
+
+    // 真实 32-Bank 统计（TILE_DIM = 32, stride = 32 + pad）
+    const counts = new Array(32).fill(0);
+    const stride32 = 32 + pad;
+    for (let tx = 0; tx < 32; tx++) {
+      const bank = (tx * stride32 + activeCol) % 32;
+      counts[bank]++;
+    }
+    const maxWay = Math.max(...counts);
+
+    hwBankBars.innerHTML = '';
+    for (let b = 0; b < 32; b++) {
+      const bar = document.createElement('div');
+      bar.className = 'bank-slot';
+      if (counts[b] > 1) bar.classList.add('hot-bad');
+      else if (counts[b] === 1) bar.classList.add('hot-ok');
+      bar.innerHTML = `B${b}<br/>×${counts[b]}`;
+      hwBankBars.appendChild(bar);
+    }
+
+    if (maxWay > 1) {
+      bankStatusBadge.className = 'txn-badge txn-bad';
+      bankStatusBadge.textContent = `${maxWay}-way Bank Conflict`;
+      bankFormulaBox.innerHTML =
+        `stride = 32 + 0 = 32 → (tx * 32 + ${activeCol}) % 32 恒等于 <strong style="color:var(--rose);">Bank ${activeCol}</strong>！32 个线程全挤在同一 Bank，串行化 32 倍。`;
+    } else {
+      bankStatusBadge.className = 'txn-badge txn-good';
+      bankStatusBadge.textContent = '1-way · 零冲突并行';
+      bankFormulaBox.innerHTML =
+        `stride = 32 + 1 = 33 → (tx * 33 + ${activeCol}) % 32 = (tx + ${activeCol}) % 32！<strong style="color:var(--green);">32 线程均匀命中 Bank 0~31，1 拍并发读完。</strong>`;
+    }
+  }
+
+  document.getElementById('btnPad0').onclick = () => { pad = 0; renderBankDemo(); };
+  document.getElementById('btnPad1').onclick = () => { pad = 1; renderBankDemo(); };
+  document.getElementById('btnNextCol').onclick = () => { activeCol = (activeCol + 1) % 8; renderBankDemo(); };
+  renderBankDemo();
+</script>
+</body>
+</html>

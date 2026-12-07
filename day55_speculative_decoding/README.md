@@ -121,3 +121,10 @@ cd day55_speculative_decoding
 
 - [Fast Inference from Transformers via Speculative Decoding (Leviathan et al.)](https://arxiv.org/abs/2211.17192)
 - [Accelerating LLM Decoding with Speculative Sampling (Chen et al.)](https://arxiv.org/abs/2302.01318)
+
+---
+
+## 架构图解
+
+![投机解码流程与无偏拒绝采样](assets/speculative_decoding.svg)
+

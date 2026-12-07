@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 560" width="1180" height="560">
+  <title>GPU 硬件存储层次、SM 计算资源与带宽阶梯</title>
+  <defs>
+    <style>
+      .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 20px; font-weight: 700; fill: #0F172A; }
+      .sub { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 12.5px; fill: #475569; }
+      .box-t { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13px; font-weight: 700; fill: #1E293B; }
+      .box-s { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 11px; fill: #475569; }
+      .sec-t { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13.5px; font-weight: 700; }
+    </style>
+    <marker id="arr-dark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" /></marker>
+  </defs>
+
+  <rect width="1180" height="560" fill="#F8FAFC" rx="12" />
+  <text x="28" y="38" class="title">GPU 硬件参数拓扑与存储带宽阶梯（Day 05 Device Query）</text>
+  <text x="28" y="60" class="sub">对应 day05_device_query/src/main.cu：cudaDeviceGetAttribute 查询 SM/Warp/寄存器/共享内存/L2 与 H2D/D2H/显存实测带宽</text>
+
+  <!-- 左侧：SM 内部微观结构 -->
+  <rect x="28" y="84" width="540" height="390" rx="10" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.6" />
+  <text x="46" y="110" class="sec-t" fill="#047857">流多处理器 SM × N（片上高速执行单元与极低延迟存储）</text>
+
+  <!-- Warp Scheduler -->
+  <rect x="46" y="126" width="504" height="62" rx="8" fill="#FFFFFF" stroke="#10B981" stroke-width="1.4" />
+  <text x="298" y="150" text-anchor="middle" class="box-t">Warp 调度器（warpSize = 32 线程锁步调度，零切换开销隐藏延迟）</text>
+  <text x="298" y="170" text-anchor="middle" class="box-s">cudaDevAttrMaxThreadsPerMultiProcessor / MaxBlocksPerMultiprocessor</text>
+
+  <!-- 计算核心 -->
+  <rect x="46" y="202" width="244" height="84" rx="8" fill="#D1FAE5" stroke="#059669" stroke-width="1.4" />
+  <text x="168" y="228" text-anchor="middle" class="box-t" fill="#065F46">CUDA Cores (FP32 / INT32)</text>
+  <text x="168" y="249" text-anchor="middle" class="box-s">标量 / SIMT 通用计算</text>
+  <text x="168" y="268" text-anchor="middle" class="box-s">FMA 融合乘加核心</text>
+
+  <rect x="306" y="202" width="244" height="84" rx="8" fill="#D1FAE5" stroke="#059669" stroke-width="1.4" />
+  <text x="428" y="228" text-anchor="middle" class="box-t" fill="#065F46">Tensor Cores (WMMA / MMA)</text>
+  <text x="428" y="249" text-anchor="middle" class="box-s">FP16 / BF16 / FP8 / INT8</text>
+  <text x="428" y="268" text-anchor="middle" class="box-s">单拍矩阵乘累加 (Day 91)</text>
+
+  <!-- 片上寄存器 & Shared Memory -->
+  <rect x="46" y="302" width="244" height="80" rx="8" fill="#FFFFFF" stroke="#059669" stroke-width="1.4" />
+  <text x="168" y="328" text-anchor="middle" class="box-t">寄存器文件 (Register File)</text>
+  <text x="168" y="348" text-anchor="middle" class="box-s">~1 cycle · 每 SM 65536 × 32-bit</text>
+  <text x="168" y="367" text-anchor="middle" class="box-s">线程私有，超限溢出至 Local Mem</text>
+
+  <rect x="306" y="302" width="244" height="80" rx="8" fill="#FFFFFF" stroke="#059669" stroke-width="1.4" />
+  <text x="428" y="328" text-anchor="middle" class="box-t">Shared Memory / L1 Cache</text>
+  <text x="428" y="348" text-anchor="middle" class="box-s">~20-30 cycles · 32 Banks</text>
+  <text x="428" y="367" text-anchor="middle" class="box-s">同 Block 线程共享可编程片上 SRAM</text>
+
+  <rect x="46" y="396" width="504" height="62" rx="8" fill="#FFFFFF" stroke="#34D399" stroke-dasharray="4 3" stroke-width="1.3" />
+  <text x="298" y="422" text-anchor="middle" class="box-t" fill="#065F46">理论算力估算：SM 数 × 每 SM 核心数 × 2 (FMA) × Boost 时钟频率</text>
+  <text x="298" y="442" text-anchor="middle" class="box-s">CUDA 13+ 统一通过 cudaDeviceGetAttribute() 获取，兼容新旧架构</text>
+
+  <!-- 右侧：片外内存与主机带宽阶梯 -->
+  <rect x="598" y="84" width="554" height="390" rx="10" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.6" />
+  <text x="616" y="110" class="sec-t" fill="#1D4ED8">全卡共享存储与 PCIe 带宽阶梯（越往下容量越大、带宽越低）</text>
+
+  <rect x="616" y="130" width="518" height="72" rx="8" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.4" />
+  <text x="875" y="156" text-anchor="middle" class="box-t">L2 Unified Cache（全卡所有 SM 共享）</text>
+  <text x="875" y="176" text-anchor="middle" class="box-s">数 MB ~ 数十 MB · 过滤重复全局访存 · 32B Sector 粒度回填</text>
+  <text x="875" y="192" text-anchor="middle" class="box-s">cudaDevAttrL2CacheSize</text>
+
+  <line x1="875" y1="202" x2="875" y2="228" stroke="#334155" stroke-width="2" marker-end="url(#arr-dark)" />
+
+  <rect x="616" y="232" width="518" height="96" rx="8" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.6" />
+  <text x="875" y="258" text-anchor="middle" class="box-t" fill="#1E40AF">Global Memory / VRAM (GDDR6 / GDDR7 / HBM)</text>
+  <text x="875" y="279" text-anchor="middle" class="box-s">理论带宽 = 2 × MemClock(Hz) × (BusWidth/8) × DDR倍率</text>
+  <text x="875" y="298" text-anchor="middle" class="box-s">bandwidth_test_kernel（Device-to-Device）：通常达理论带宽 75%~90%（数百 GB/s ~ 数 TB/s）</text>
+  <text x="875" y="316" text-anchor="middle" class="box-s">有效字节计算：读 + 写 = bytes × 2</text>
+
+  <line x1="875" y1="328" x2="875" y2="354" stroke="#334155" stroke-width="2" marker-end="url(#arr-dark)" />
+
+  <rect x="616" y="358" width="518" height="98" rx="8" fill="#FFF7ED" stroke="#F59E0B" stroke-width="1.5" />
+  <text x="875" y="384" text-anchor="middle" class="box-t" fill="#B45309">PCIe 总线 ↔ Host 主机内存 (RAM)</text>
+  <text x="875" y="405" text-anchor="middle" class="box-s">PCIe 4.0 x16 ≈ 25 GB/s | PCIe 5.0 x16 ≈ 50 GB/s（比显存慢 10x~40x！）</text>
+  <text x="875" y="424" text-anchor="middle" class="box-s">run_bandwidth_benchmark 实测：H2D / D2H（Pageable malloc vs Pinned cudaMallocHost）</text>
+  <text x="875" y="442" text-anchor="middle" class="box-s">工程启示：尽量把数据留在显存内算完，避免频繁来回 PCIe 拷贝</text>
+
+  <!-- 底部总结 -->
+  <rect x="28" y="490" width="1124" height="50" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2" />
+  <text x="590" y="520" text-anchor="middle" class="box-t">Roofline 第一性原理：用 Arithmetic Intensity (FLOP / Byte) 判断程序卡在 CUDA/Tensor 算力上限，还是卡在 VRAM/PCIe 带宽上限</text>
+</svg>

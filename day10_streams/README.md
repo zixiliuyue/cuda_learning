@@ -164,3 +164,10 @@ python streams.py
 
 - [NVIDIA Developer Blog — How to Overlap Data Transfers in CUDA C/C++](https://developer.nvidia.com/blog/how-overlap-data-transfers-cuda-cc/)
 - [CUDA C++ Programming Guide — Streams](https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#streams)
+
+---
+
+## 图解与交互演示
+
+> 🎬 **交互式演示 PPT**：[打开 Day 10 多流异步并发与硬件引擎重叠甘特图](assets/day10_streams_slides.html)（对比默认流串行 12 拍与 4 流重叠 6 拍硬件流水线）。
+

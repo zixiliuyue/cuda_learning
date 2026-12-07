@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 49: KV Cache 原理与自回归推理加速 — 交互式步进演示</title>
+<link rel="stylesheet" href="../../docs/assets/slides-kit/slides.css" />
+<style>
+  .tok-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tok {
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-inset);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .tok.cached { background: var(--cyan-soft); border-color: var(--cyan); font-weight: 700; }
+  .tok.fresh { background: var(--green-soft); border-color: var(--green); font-weight: 800; }
+  .tok.recomp { background: var(--rose-soft); border-color: var(--rose); font-weight: 700; }
+</style>
+</head>
+<body
+  data-badge="CUDA DAY 49"
+  data-title="KV Cache：从 O(T²) 重复重算到 O(T) 增量 Decode"
+  data-portal="../../docs/index.html#curriculum"
+>
+  <main class="stage">
+    <section class="slide active" data-title="封面">
+      <div class="slide-body cover">
+        <div class="cover-kicker">day49_kv_cache/python/kv_cache.py</div>
+        <h1>LLM 自回归生成为何离不开 KV Cache？<br/>Prefill 吞吐与 Decode 增量计算深度图解</h1>
+        <p class="cover-sub">
+          对应 <code>TinyCausalModel</code>：<code>forward_full</code> 每生成一个新 Token 都要重算全历史（<code>O(T²)</code>）；<br/>
+          <code>forward_cached</code> 仅投影最新 1 个 Token 并拼接缓存的 <code>K, V</code>，单步计算降至 <code>O(T)</code>。
+        </p>
+        <div class="cover-pills">
+          <div class="pill">无缓存 <strong>forward_full · O(T²)</strong></div>
+          <div class="pill">有缓存 <strong>forward_cached · O(T)</strong></div>
+          <div class="pill">显存压缩 <strong>MHA → GQA → MLA</strong></div>
+        </div>
+        <div><button class="btn btn-primary" onclick="goToSlide(1)">进入逐步生成对比 →</button></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="无 Cache vs 有 Cache 生成步进">
+      <div class="slide-header">
+        <div class="slide-title">1. 交互演练：逐步生成第 <span class="accent" id="kvStepTxt">1</span> 个 Token，对比投影算力消耗</div>
+        <span class="slide-tag">Prefill + Decode 阶段演化</span>
+      </div>
+      <div class="slide-body">
+        <div class="ctrl-row" style="justify-content:space-between;">
+          <div class="ctrl-row">
+            <button class="btn btn-primary" id="btnKvNext" type="button">生成下一个 Token →</button>
+            <button class="btn" id="btnKvReset" type="button">↺ 重置到 Prefill</button>
+          </div>
+          <span class="txn-badge txn-good" id="kvSavedBadge">累计节省投影计算：0%</span>
+        </div>
+
+        <div class="grid-2">
+          <div class="card" style="border-color: rgba(251,113,133,0.45);">
+            <h3><span class="dot dot-rose"></span>无 KV Cache (<code>forward_full</code>)：每步全量重算 Q/K/V</h3>
+            <div class="tok-row" id="tokNoCache"></div>
+            <div class="formula-box" id="statNoCache" style="border-left-color: var(--rose); font-size:12.5px;"></div>
+          </div>
+          <div class="card" style="border-color: rgba(118,185,0,0.45);">
+            <h3><span class="dot dot-green"></span>启用 KV Cache (<code>forward_cached</code>)：仅投影新 Token</h3>
+            <div class="tok-row" id="tokWithCache"></div>
+            <div class="formula-box" id="statWithCache" style="font-size:12.5px;"></div>
+          </div>
+        </div>
+
+        <div class="tip-bar">
+          💡 <strong>因果掩码单向性（Causal Mask）决定了历史 K/V 永远不变：</strong>生成第 <code>t</code> 个 Token 时，前面 <code>0..t-1</code> 个 Token 只依赖比自己更早的词，因此它们的 <code>K, V</code> 向量一经算出就终身有效！
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="KV 显存精算与压缩演进">
+      <div class="slide-header">
+        <div class="slide-title">2. 空间换时间的新瓶颈：<span class="amber">KV Cache 显存爆炸</span> 与压缩方案</div>
+        <span class="slide-tag">MHA → GQA → MLA</span>
+      </div>
+      <div class="slide-body">
+        <div class="card">
+          <h3><span class="dot dot-amber"></span>单请求 KV Cache 显存精确公式（FP16 = 2 Bytes）</h3>
+          <div class="formula-box" style="font-size:13.5px;">
+            KV_Bytes = 2 (K和V) × Layers × KV_Heads × Head_Dim × Seq_Len × Batch × 2 Bytes
+          </div>
+          <p class="muted">以 70B MHA 模型（80 层、64 头、128 维、序列长 4096）为例：单个请求就需要 <code>2 × 80 × 64 × 128 × 4096 × 2 ≈ 10.7 GB</code>，并发数瞬间受限于显存！</p>
+        </div>
+        <div class="grid-3">
+          <div class="card">
+            <h3><span class="dot dot-rose"></span>MHA（标准多头）</h3>
+            <p class="muted">每个 Query Head 独占一组 KV Head，KV 显存最重，推理吞吐受制于 HBM 带宽。</p>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>GQA / MQA（分组共享）</h3>
+            <p class="muted">多个 Query Head 共享 1 组 KV Head（如 LLaMA-3 70B 将 64 Q-Head 压缩到 8 KV-Head），KV 显存直接缩水 <strong>8×</strong>。</p>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-green"></span>MLA（低秩联合压缩）</h3>
+            <p class="muted">DeepSeek 系列方案：只缓存低秩潜向量 <code>c_KV</code>，计算时由矩阵吸收融合还原，KV 显存压到极低同时保持表达力。</p>
+          </div>
+        </div>
+        <div style="text-align:center;"><button class="btn" onclick="goToSlide(0)">↺ 回到首页</button></div>
+      </div>
+    </section>
+  </main>
+
+<script src="../../docs/assets/slides-kit/slides.js"></script>
+<script>
+  const promptLen = 3;
+  let totalTokens = 3; // 3..10
+  const maxTokens = 10;
+
+  function renderKv() {
+    const decodeSteps = totalTokens - promptLen;
+    document.getElementById('kvStepTxt').textContent = String(totalTokens);
+
+    const noRow = document.getElementById('tokNoCache');
+    const yesRow = document.getElementById('tokWithCache');
+    noRow.innerHTML = '';
+    yesRow.innerHTML = '';
+
+    for (let i = 0; i < totalTokens; i++) {
+      const label = i < promptLen ? `P${i}` : `G${i - promptLen + 1}`;
+      const a = document.createElement('span');
+      a.className = 'tok ' + (i === totalTokens - 1 ? 'fresh' : 'recomp');
+      a.textContent = label + (i === totalTokens - 1 ? '(新)' : '(重算)');
+      noRow.appendChild(a);
+
+      const b = document.createElement('span');
+      b.className = 'tok ' + (i === totalTokens - 1 ? 'fresh' : 'cached');
+      b.textContent = label + (i === totalTokens - 1 ? '(新算并缓存)' : '(复用KV)');
+      yesRow.appendChild(b);
+    }
+
+    // 累计 QKV 投影次数统计：Prefill 算 promptLen 次；之后每步 full 算 t 次，cached 算 1 次
+    let fullProj = promptLen;
+    let cachedProj = promptLen;
+    for (let t = promptLen + 1; t <= totalTokens; t++) {
+      fullProj += t;
+      cachedProj += 1;
+    }
+    const saved = fullProj > 0 ? Math.round(((fullProj - cachedProj) / fullProj) * 100) : 0;
+
+    document.getElementById('statNoCache').innerHTML =
+      `本步需投影 Token 数：<strong>${totalTokens}</strong> | 累计投影次数：<strong>${fullProj}</strong>`;
+    document.getElementById('statWithCache').innerHTML =
+      `本步仅投影：<strong>${decodeSteps === 0 ? promptLen : 1}</strong> | 累计投影次数：<strong style="color:var(--green);">${cachedProj}</strong>`;
+    document.getElementById('kvSavedBadge').textContent = `累计节省 QKV 投影：${saved}%`;
+  }
+
+  document.getElementById('btnKvNext').onclick = () => {
+    if (totalTokens < maxTokens) { totalTokens++; renderKv(); }
+  };
+  document.getElementById('btnKvReset').onclick = () => {
+    totalTokens = promptLen; renderKv();
+  };
+  renderKv();
+</script>
+</body>
+</html>

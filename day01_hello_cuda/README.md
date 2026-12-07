@@ -152,6 +152,12 @@ A: 可能原因：
 2. **升级到二维 Grid**：将 `grid_dim` 改为 `dim3 grid_dim(2, 2)`，在 Kernel 中新增打印 `blockIdx.y`，观察二维 Block 索引的变化，理解 `gridDim.y` 的含义。
 3. **增加线程计算**：让每个线程在打印前计算并输出 `全局ID 的平方` 或所属 Warp 编号（`global_tid / 32`），体会「每个线程独立执行同一份代码」的 SIMT 模型。
 
+---
+
+## 架构图解
+
+![NVCC 异构编译管线与 PTX / SASS 生成架构](assets/nvcc_pipeline.svg)
+
 
 ### 修复 Visual Studio 缺少 CUDA 集成
 

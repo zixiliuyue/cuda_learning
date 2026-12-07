@@ -140,3 +140,10 @@ cd day81_nccl_algorithms
 
 - [NCCL 官方文档 — Collective Operations](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/usage/collectives.html)
 - [Baidu Ring AllReduce 经典博客](https://andrew.gibiansky.com/blog/machine-learning/baidu-allreduce/)
+
+---
+
+## 图解与交互演示
+
+> 🎬 **交互式演示 PPT**：[打开 Day 81 Ring AllReduce 两阶段环形动画](assets/day81_nccl_algorithms_slides.html)（分 6 步直观演练 4 卡 Scatter-Reduce + AllGather 与 Alpha-Beta 对比）。
+

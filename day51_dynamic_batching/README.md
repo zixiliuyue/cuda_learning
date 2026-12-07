@@ -118,3 +118,10 @@ Windows：`.\build.bat`
 
 - [Orca: A Distributed Serving System for Transformer-Based Generative Models (OSDI'22)](https://www.usenix.org/conference/osdi22/presentation/yu)
 - [How Continuous Batching Enables 23x Throughput (Anyscale)](https://www.anyscale.com/blog/continuous-batching-llm-inference)
+
+---
+
+## 架构图解
+
+![Static Batching vs Continuous Batching 迭代级调度](assets/continuous_batching.svg)
+

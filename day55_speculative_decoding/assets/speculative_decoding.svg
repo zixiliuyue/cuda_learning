@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 540" width="1160" height="540">
+  <title>Speculative Decoding 投机解码流程与无偏拒绝采样</title>
+  <defs>
+    <style>
+      .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 20px; font-weight: 700; fill: #0F172A; }
+      .sub { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 12.5px; fill: #475569; }
+      .box-t { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13px; font-weight: 700; fill: #1E293B; }
+      .box-s { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 11px; fill: #475569; }
+    </style>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" /></marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" /></marker>
+  </defs>
+
+  <rect width="1160" height="540" fill="#F8FAFC" rx="12" />
+  <text x="28" y="38" class="title">投机解码（Speculative Decoding）：小模型草稿 + 大模型并行验证（Day 55）</text>
+  <text x="28" y="60" class="sub">对应 day55_speculative_decoding/python/speculative_decoding.py：K=4 步草稿生成与数学严格无偏（KL ≈ 0）的接受/拒绝采样</text>
+
+  <!-- Step 1: Draft -->
+  <rect x="28" y="88" width="330" height="350" rx="10" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5" />
+  <text x="46" y="114" class="box-t" fill="#1D4ED8">Step 1：Draft 小模型串行快速草稿</text>
+  <text x="46" y="136" class="sub">参数极小（如 0.5B vs 70B），自回归连吐 K=4 词</text>
+
+  <rect x="46" y="156" width="294" height="60" rx="8" fill="#FFFFFF" stroke="#3B82F6" />
+  <text x="193" y="180" text-anchor="middle" class="box-t">快速吐出 K = 4 个候选 Token</text>
+  <text x="193" y="200" text-anchor="middle" class="box-s">[x₁, x₂, x₃, x₄] 及对应概率 q(xᵢ)</text>
+
+  <rect x="46" y="232" width="294" height="184" rx="8" fill="#DBEAFE" stroke="#2563EB" />
+  <text x="193" y="258" text-anchor="middle" class="box-t" fill="#1E40AF">为什么这样不慢？</text>
+  <text x="62" y="284" class="box-s">大模型 Decode 是 Memory-Bound：</text>
+  <text x="62" y="304" class="box-s">每吐 1 词都要把 70B 权重读一遍！</text>
+  <text x="62" y="328" class="box-s">但 GPU 算力其实大量空闲，同时</text>
+  <text x="62" y="348" class="box-s">验证 1 词还是 5 词耗时几乎一样！</text>
+  <text x="62" y="378" class="box-s" fill="#1D4ED8">因此“用便宜小模型先猜 K 词”</text>
+  <text x="62" y="398" class="box-s" fill="#1D4ED8">再让大模型一次吞 K+1 词验证</text>
+
+  <line x1="358" y1="260" x2="394" y2="260" stroke="#2563EB" stroke-width="2" marker-end="url(#arr-b)" />
+
+  <!-- Step 2: Target Parallel Verify -->
+  <rect x="398" y="88" width="356" height="350" rx="10" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.5" />
+  <text x="416" y="114" class="box-t" fill="#047857">Step 2：Target 大模型单次前向并行打分</text>
+  <text x="416" y="136" class="sub">只读取一次大模型权重，同时算出 5 位置概率 p(x)</text>
+
+  <rect x="416" y="156" width="320" height="90" rx="8" fill="#FFFFFF" stroke="#10B981" />
+  <text x="576" y="182" text-anchor="middle" class="box-t">逐位置对比 p(xᵢ) 与 q(xᵢ) 决定接受或打回</text>
+  <text x="576" y="204" text-anchor="middle" class="box-s">若 p(xᵢ) ≥ q(xᵢ)：100% 接受 ✅</text>
+  <text x="576" y="224" text-anchor="middle" class="box-s">若 p(xᵢ) &lt; q(xᵢ)：以概率 p(xᵢ)/q(xᵢ) 接受</text>
+
+  <rect x="416" y="264" width="320" height="152" rx="8" fill="#D1FAE5" stroke="#059669" />
+  <text x="576" y="290" text-anchor="middle" class="box-t" fill="#065F46">示例轨迹（设第 3 词被拒）：</text>
+  <text x="434" y="316" class="box-s">x₁: p=0.80 ≥ q=0.60 → ✅ 保留</text>
+  <text x="434" y="338" class="box-s">x₂: p=0.70 ≥ q=0.55 → ✅ 保留</text>
+  <text x="434" y="360" class="box-s" fill="#BE123C">x₃: p=0.10 &lt; q=0.60 → ❌ 拒绝！x₄ 丢弃</text>
+  <text x="434" y="384" class="box-s">从残差分布 norm(max(0, p - q)) 重采样 x₃'</text>
+  <text x="434" y="404" class="box-s" fill="#047857">本轮保底产出 3 词（最坏保底 1 词）</text>
+
+  <line x1="754" y1="260" x2="790" y2="260" stroke="#059669" stroke-width="2" marker-end="url(#arr-g)" />
+
+  <!-- Step 3: Bonus & Guarantees -->
+  <rect x="794" y="88" width="338" height="350" rx="10" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.5" />
+  <text x="812" y="114" class="box-t" fill="#B45309">Step 3：Bonus Token 与无损数学保障</text>
+  <text x="812" y="136" class="sub">最关键特性：输出分布与直接跑 Target 完全一致</text>
+
+  <rect x="812" y="156" width="302" height="118" rx="8" fill="#FFFFFF" stroke="#F59E0B" />
+  <text x="963" y="182" text-anchor="middle" class="box-t">全接受时白赚 Bonus Token！</text>
+  <text x="828" y="206" class="box-s">当 x₁..x₄ 全部通过验证时，Target</text>
+  <text x="828" y="226" class="box-s">已经顺带算出了第 5 个位置分布 p₅，</text>
+  <text x="828" y="246" class="box-s">直接采样 x₅ → 单轮最多吐 K+1 = 5 词！</text>
+
+  <rect x="812" y="290" width="302" height="126" rx="8" fill="#FEF3C7" stroke="#D97706" />
+  <text x="963" y="316" text-anchor="middle" class="box-t" fill="#92400E">数学严格无偏（KL 散度 → 0）</text>
+  <text x="828" y="342" class="box-s">可证明：P(输出 = x) ≡ p_target(x)</text>
+  <text x="828" y="364" class="box-s">没有任何精度降级或幻觉放大，</text>
+  <text x="828" y="384" class="box-s">是纯粹的“用算力冗余换访存次数”</text>
+  <text x="828" y="404" class="box-s">常见加速比：2.0× ~ 3.5×（代码/摘要尤高）</text>
+
+  <rect x="28" y="458" width="1104" height="58" rx="8" fill="#F1F5F9" stroke="#CBD5E1" />
+  <text x="580" y="492" text-anchor="middle" class="box-t">工业演进：Medusa（多头草稿，免独立小模型） · Eagle（特征级轻量化自回归草稿） · Tree Attention 并行多分支验证</text>
+</svg>

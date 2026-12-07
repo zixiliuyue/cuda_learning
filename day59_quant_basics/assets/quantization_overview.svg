@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 540" width="1160" height="540">
+  <title>定点量化原理：对称/非对称映射与 Per-Tensor vs Per-Channel 离群值隔离</title>
+  <defs>
+    <style>
+      .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 20px; font-weight: 700; fill: #0F172A; }
+      .sub { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 12.5px; fill: #475569; }
+      .box-t { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13px; font-weight: 700; fill: #1E293B; }
+      .box-s { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 11px; fill: #475569; }
+    </style>
+  </defs>
+
+  <rect width="1160" height="540" fill="#F8FAFC" rx="12" />
+  <text x="28" y="38" class="title">模型量化核心图解：对称 vs 非对称 · Per-Tensor vs Per-Channel（Day 59）</text>
+  <text x="28" y="60" class="sub">对应 day59_quant_basics/python/quant_basics.py：INT8 线性仿射映射公式与离群值（Outlier）隔离对比</text>
+
+  <!-- 左半：对称 vs 非对称 -->
+  <rect x="28" y="84" width="540" height="372" rx="10" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5" />
+  <text x="46" y="110" class="box-t" fill="#1D4ED8">1. 量化映射方式：对称（Symmetric）vs 非对称（Asymmetric）</text>
+
+  <rect x="46" y="128" width="504" height="146" rx="8" fill="#FFFFFF" stroke="#3B82F6" />
+  <text x="64" y="152" class="box-t">对称量化（Symmetric · zp = 0 · 适合权重 Weights）</text>
+  <text x="64" y="176" class="box-s">整数范围：[-127, +127]（INT8），缩放因子 s = max(|x|) / 127</text>
+  <text x="64" y="198" class="box-s">量化：q = clamp(round(x / s), -127, 127) | 反量化：x̂ = q · s</text>
+  <text x="64" y="224" class="box-s" fill="#1D4ED8">优点：零点 zp=0，矩阵乘展开时无交叉零点补偿项，GPU Tensor Core 最爱</text>
+  <text x="64" y="246" class="box-s">缺点：若分布严重偏斜（如全正 ReLU 激活），负半轴一半编码空间浪费</text>
+
+  <rect x="46" y="290" width="504" height="148" rx="8" fill="#DBEAFE" stroke="#2563EB" />
+  <text x="64" y="314" class="box-t" fill="#1E40AF">非对称量化（Asymmetric · 含零点 zp · 适合偏态激活）</text>
+  <text x="64" y="338" class="box-s">整数范围：[0, 255]（UINT8），s = (x_max - x_min) / 255</text>
+  <text x="64" y="360" class="box-s">零点：zp = round(-x_min / s) | 量化：q = clamp(round(x / s) + zp, 0, 255)</text>
+  <text x="64" y="384" class="box-s" fill="#1E40AF">实验 1（[0.0 .. 6.8] 全正向量）：</text>
+  <text x="64" y="406" class="box-s">非对称将 256 个刻度全铺满 [0.0, 6.8]，精度分辨率直接翻倍！</text>
+
+  <!-- 右半：Per-Tensor vs Per-Channel -->
+  <rect x="594" y="84" width="538" height="372" rx="10" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.5" />
+  <text x="612" y="110" class="box-t" fill="#047857">2. 量化粒度：Per-Tensor vs Per-Channel（实验 2 离群值治理）</text>
+
+  <rect x="612" y="128" width="502" height="146" rx="8" fill="#FFF7ED" stroke="#F59E0B" />
+  <text x="630" y="152" class="box-t" fill="#B45309">Per-Tensor 粒度（整张 128×256 矩阵共用 1 个 scale）</text>
+  <text x="630" y="176" class="box-s">当矩阵仅 3 个极值点 W[3,7]=6.0, W[3,100]=-5.0, W[50,20]=4.5</text>
+  <text x="630" y="198" class="box-s">而其余 99.9% 普通权重在 [-0.2, +0.2] 区间时：</text>
+  <text x="630" y="220" class="box-s" fill="#BE123C">scale 被 6.0 拉大 30 倍！普通权重全被压成少数几个整数台阶，</text>
+  <text x="630" y="242" class="box-s" fill="#BE123C">导致整层精度雪崩（“一颗老鼠屎坏了一锅汤”）。</text>
+
+  <rect x="612" y="290" width="502" height="148" rx="8" fill="#FFFFFF" stroke="#059669" stroke-width="1.6" />
+  <text x="630" y="314" class="box-t" fill="#065F46">Per-Channel 粒度（沿输出通道 dim=1 各算独立 scale[i]）</text>
+  <text x="630" y="338" class="box-s">• 第 3 行 / 第 50 行：使用较大 scale 覆盖离群值 6.0 / 4.5</text>
+  <text x="630" y="360" class="box-s">• 其余 126 行正常通道：各自保有超精细小 scale，误差大幅下降！</text>
+  <text x="630" y="386" class="box-s" fill="#047857">进一步扩展：Group-wise（每 64/128 权重一组，AWQ/GPTQ 4-bit 标配）</text>
+  <text x="630" y="408" class="box-s">与 SmoothQuant（把激活离群难度平滑转移到权重上 · Day 62）</text>
+
+  <rect x="28" y="474" width="1104" height="44" rx="8" fill="#F1F5F9" stroke="#CBD5E1" />
+  <text x="580" y="501" text-anchor="middle" class="box-t">INT8 GEMM 展开：Y = (s_x · s_w) × Σ (q_x · q_w) — 整数乘累加全在高速 INT8 Tensor Core 完成，仅末尾乘一次浮点尺度！</text>
+</svg>

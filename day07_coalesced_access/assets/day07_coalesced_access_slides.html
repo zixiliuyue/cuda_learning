@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 7: 全局内存合并访存与 32B Sector 事务剖析 — 交互式演示</title>
+<link rel="stylesheet" href="../../docs/assets/slides-kit/slides.css" />
+<style>
+  .sector-grid {
+    display: grid;
+    grid-template-columns: repeat(16, 1fr);
+    gap: 4px;
+  }
+  .sec-box {
+    padding: 6px 2px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--bg-inset);
+    font-family: var(--mono);
+    font-size: 10px;
+    text-align: center;
+    transition: all 0.2s;
+  }
+  .sec-box.hit {
+    background: var(--green-soft);
+    border-color: var(--green);
+    font-weight: 700;
+  }
+  .sec-box.waste {
+    background: var(--rose-soft);
+    border-color: var(--rose);
+    font-weight: 700;
+  }
+</style>
+</head>
+<body
+  data-badge="CUDA DAY 07"
+  data-title="全局内存合并访存：32B Sector 与 Stride 事务剖析"
+  data-portal="../../docs/index.html#curriculum"
+>
+  <main class="stage">
+    <section class="slide active" data-title="封面">
+      <div class="slide-body cover">
+        <div class="cover-kicker">day07_coalesced_access/src/main.cu</div>
+        <h1>Warp 合并访存与 32B Sector 事务<br/>为什么 stride=32 会让显存带宽断崖下跌？</h1>
+        <p class="cover-sub">
+          <code>main.cu</code> 实测 <code>coalesced_read_kernel</code>、<code>strided_read_kernel_2</code> 与 <code>strided_read_kernel_32</code>；<br/>
+          硬件以 <strong>32B Sector</strong>（4 个连成 128B Cache Line）为最小传输单元，分散地址会让有效载荷暴跌。
+        </p>
+        <div class="cover-pills">
+          <div class="pill">合并访存 <strong>d_in[tid]</strong></div>
+          <div class="pill">跨步访存 <strong>d_in[tid * 2 / 32]</strong></div>
+          <div class="pill">二维布局 <strong>sum_rows vs sum_cols</strong></div>
+        </div>
+        <div><button class="btn btn-primary" onclick="goToSlide(1)">进入事务模拟器 →</button></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="Stride 与 Sector 事务模拟器">
+      <div class="slide-header">
+        <div class="slide-title">1. 交互模拟：不同 Stride 触发多少个 <span class="cyan">32B Sector</span>？</div>
+        <span class="slide-tag">8 线程 Warp 子集 · 每个元素 4B float</span>
+      </div>
+      <div class="slide-body">
+        <div class="ctrl-row" style="justify-content:space-between;">
+          <div class="ctrl-row">
+            <button class="pill-tab active" data-stride="1" data-off="0" type="button">stride = 1（合并）</button>
+            <button class="pill-tab" data-stride="1" data-off="2" type="button">stride = 1, 偏移 +2（未对齐）</button>
+            <button class="pill-tab" data-stride="2" data-off="0" type="button">stride = 2</button>
+            <button class="pill-tab" data-stride="4" data-off="0" type="button">stride = 4</button>
+            <button class="pill-tab" data-stride="8" data-off="0" type="button">stride = 8（跨 Sector）</button>
+          </div>
+          <span class="txn-badge txn-good" id="sectorBadge">1 个 Sector · 100% 有效</span>
+        </div>
+
+        <div class="card">
+          <h3><span class="dot dot-cyan"></span>物理显存分布（每 8 个 float = 32 Bytes = 1 个硬件 Sector）</h3>
+          <div id="sectorGroups" style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px;"></div>
+          <div class="formula-box" id="sectorFormula" style="font-size:12.5px;"></div>
+        </div>
+
+        <div class="tip-bar">
+          💡 <strong>关键数据：</strong>完整 32 线程 Warp 读取 <code>float</code>（128B）时，<code>stride=1</code> 对齐只需 4 个 32B Sector（100% 利用率）；而 <code>stride=32</code> 时每个线程间隔 128B，被迫发满 32 个 Sector，实际仅用其中 12.5% 字节，带宽直接掉到 1/8！
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="行优先 vs 列优先与总结">
+      <div class="slide-header">
+        <div class="slide-title">2. 二维遍历 <code>sum_rows</code> vs <code>sum_cols</code> 与实战口诀</div>
+        <span class="slide-tag">coalesced_access.py</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card" style="border-color: rgba(118,185,0,0.45);">
+            <h3><span class="dot dot-green"></span>区分“单线程局部性”与“Warp 合并访存”</h3>
+            <p class="muted">对照 <code>coalesced_access.py</code> 的 <code>sum_rows_kernel</code> 与 <code>sum_cols_kernel</code>，切记 SIMT 的核心判断标准：</p>
+            <p class="muted"><strong>合并访存看的是“同一拍下同 Warp 内相邻 <code>threadIdx.x</code> 的地址间隔”，而非单线程 <code>for</code> 循环的步长！</strong>若 <code>row</code> 绑定 <code>threadIdx.x</code> 导致同时读 <code>[0*W+c]</code> 与 <code>[1*W+c]</code>，反而是跨步读；让 <code>col</code> 绑定 <code>threadIdx.x</code> 才能实现同拍合并。</p>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>3 条排查黄金法则</h3>
+            <ol style="padding-left:18px; font-size:14px; line-height:1.85;">
+              <li>检查核心下标表达式里 <code>threadIdx.x</code> 的系数是不是 <code>1</code>（尽量避免 <code>* stride</code>）。</li>
+              <li>结构体数组优先选 <strong>SoA（数组结构体拆成独立数组）</strong> 而非 AoS，避免同字段间出现结构体大小跨步。</li>
+              <li>确需转置/重排访问时，先用 Shared Memory 中转（见 Day 04）再合并写回。</li>
+            </ol>
+          </div>
+        </div>
+        <div style="text-align:center;"><button class="btn" onclick="goToSlide(0)">↺ 回到首页</button></div>
+      </div>
+    </section>
+  </main>
+
+<script src="../../docs/assets/slides-kit/slides.js"></script>
+<script>
+  const sectorGroups = document.getElementById('sectorGroups');
+  const sectorBadge = document.getElementById('sectorBadge');
+  const sectorFormula = document.getElementById('sectorFormula');
+  let curStride = 1, curOff = 0;
+
+  function renderSectors() {
+    document.querySelectorAll('[data-stride]').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.stride) === curStride && Number(b.dataset.off) === curOff);
+    });
+
+    // 模拟 8 线程（缩微 Warp）访问 64 个 float（每 8 个 float = 1 个 32B Sector，共 8 个 Sector）
+    const accessed = new Set();
+    for (let t = 0; t < 8; t++) {
+      accessed.add(curOff + t * curStride);
+    }
+
+    const hitSectors = new Set();
+    accessed.forEach((idx) => hitSectors.add(Math.floor(idx / 8)));
+
+    sectorGroups.innerHTML = '';
+    for (let s = 0; s < 8; s++) {
+      const wrap = document.createElement('div');
+      wrap.style.border = hitSectors.has(s) ? '1.5px solid var(--cyan)' : '1px solid var(--border)';
+      wrap.style.borderRadius = '8px';
+      wrap.style.padding = '6px';
+      wrap.style.background = 'var(--bg-inset)';
+      wrap.innerHTML = `<div class="mono muted" style="font-size:10.5px;margin-bottom:4px;">Sector #${s} (32B) ${hitSectors.has(s) ? '⚡触发' : ''}</div>`;
+      const row = document.createElement('div');
+      row.style.display = 'grid';
+      row.style.gridTemplateColumns = 'repeat(4, 1fr)';
+      row.style.gap = '3px';
+      for (let k = 0; k < 8; k++) {
+        const idx = s * 8 + k;
+        const c = document.createElement('div');
+        const isHit = accessed.has(idx);
+        c.className = 'sec-box ' + (isHit ? (hitSectors.size === 1 ? 'hit' : 'waste') : '');
+        c.textContent = idx;
+        row.appendChild(c);
+      }
+      wrap.appendChild(row);
+      sectorGroups.appendChild(wrap);
+    }
+
+    const effPct = Math.round((8 / (hitSectors.size * 8)) * 100);
+    sectorBadge.className = 'txn-badge ' + (effPct >= 80 ? 'txn-good' : 'txn-bad');
+    sectorBadge.textContent = `触发 ${hitSectors.size} 个 Sector · 利用率 ${effPct}%`;
+    sectorFormula.innerHTML =
+      `8 个线程访问索引：[${Array.from(accessed).join(', ')}] → 命中 ${hitSectors.size} 个 32B Sector（共搬运 ${hitSectors.size * 32}B，有效数据 32B，有效率 <strong>${effPct}%</strong>）`;
+  }
+
+  document.querySelectorAll('[data-stride]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      curStride = Number(btn.dataset.stride);
+      curOff = Number(btn.dataset.off);
+      renderSectors();
+    });
+  });
+  renderSectors();
+</script>
+</body>
+</html>

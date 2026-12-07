@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 91: Tensor Core WMMA 与 cp.async 双缓冲流水线 — 交互演示</title>
+<link rel="stylesheet" href="../../docs/assets/slides-kit/slides.css" />
+</head>
+<body
+  data-badge="CUDA DAY 91"
+  data-title="Tensor Core WMMA 与 sm_80+ cp.async 双缓冲异步流水"
+  data-portal="../../docs/index.html#curriculum"
+>
+  <main class="stage">
+    <section class="slide active" data-title="封面">
+      <div class="slide-body cover">
+        <div class="cover-kicker">day91_tensor_core_wmma/src/main.cu</div>
+        <h1>从标量 CUDA Core 到 Tensor Core 双缓冲<br/>WMMA 16×16×16 矩阵指令与 cp.async 流水线</h1>
+        <p class="cover-sub">
+          <code>main.cu</code> 对比三种 GEMM：标量 Tiled (<code>fmaf</code>) → 基础 <code>wmma::mma_sync</code> → <code>cp.async</code> + <code>sa[2][16][16]</code> 乒乓双缓冲；<br/>
+          数据直接从 Global 绕过寄存器直达 Shared Memory，同时让 Tensor Core 全速运算另一块缓存！
+        </p>
+        <div class="cover-pills">
+          <div class="pill">矩阵单元 <strong>wmma 16×16×16 FP16→FP32</strong></div>
+          <div class="pill">绕过寄存器 <strong>cp.async.ca.shared.global</strong></div>
+          <div class="pill">隐藏延迟 <strong>sa[2] / sb[2] 乒乓双缓冲</strong></div>
+        </div>
+        <div><button class="btn btn-primary" onclick="goToSlide(1)">进入双缓冲对比演示 →</button></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="为什么需要 cp.async 与双缓冲">
+      <div class="slide-header">
+        <div class="slide-title">1. 单缓冲 vs <span class="accent">cp.async 乒乓双缓冲</span> 硬件数据通路</div>
+        <span class="slide-tag">gemm_wmma_basic vs gemm_wmma_double_buffer</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card" style="border-color: rgba(251,113,133,0.45);">
+            <h3><span class="dot dot-rose"></span>传统单缓冲（必须经寄存器中转 + 串行等）</h3>
+            <p class="muted">常规写法 <code>sa[ty][tx] = A[...]</code> 实际经过：<code>Global → 寄存器 → Shared</code>（浪费寄存器且占用 Warp 指令发射）。算完当前 Tile 才能拉下一块，Tensor Core 在加载期间全部空转！</p>
+          </div>
+          <div class="card" style="border-color: rgba(118,185,0,0.45);">
+            <h3><span class="dot dot-green"></span><code>sm_80+ cp.async</code> + <code>sa[2][16][16]</code> 双缓冲</h3>
+            <p class="muted">硬件 DMA 直接把 16B 数据从 <code>Global → Shared Memory</code>（<strong>不经过寄存器</strong>）。用 <code>stage=0</code> 与 <code>stage=1</code> 两块交替：在算 <code>buf=0</code> 时，后台异步预取下一块进 <code>buf=1</code>！</p>
+          </div>
+        </div>
+
+        <div class="ctrl-row" style="justify-content:space-between;">
+          <div class="ctrl-row">
+            <button class="pill-tab active" id="btnWmmaSingle" type="button">单缓冲串行（Load → Sync → MMA）</button>
+            <button class="pill-tab" id="btnWmmaDouble" type="button">cp.async 双缓冲（预取与 MMA 并行）</button>
+          </div>
+          <span class="txn-badge txn-good" id="wmmaBadge">查看 Tensor Core 空转对比</span>
+        </div>
+
+        <div class="gantt-grid" id="wmmaGantt"></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="核心 PTX 原语与同步语义">
+      <div class="slide-header">
+        <div class="slide-title">2. <code>main.cu</code> 关键 PTX 指令与版本回退兼容</div>
+        <span class="slide-tag">__CUDA_ARCH__ &gt;= 800</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>PTX 异步拷贝与组提交控制</h3>
+            <div class="code-block" style="font-size:12px;">
+              // 1. 发射异步 16B 拷贝（不占用寄存器中转）<br/>
+              asm volatile("cp.async.ca.shared.global [%0], [%1], 16;\n" :: ...);<br/>
+              // 2. 封口为一个异步批次<br/>
+              asm volatile("cp.async.commit_group;\n" ::: "memory");<br/>
+              // 3. 最多允许 1 组在途未完，确保马上要算的块已就绪！<br/>
+              asm volatile("cp.async.wait_group %0;\n" :: "n"(1) : "memory");
+            </div>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-green"></span>工程降级与 Warp 协作</h3>
+            <ul style="padding-left:18px; font-size:13.5px; line-height:1.8;">
+              <li><strong>架构兼容：</strong>若编译目标低于 Ampere（如 T4 <code>sm_75</code>），自动回退到 <code>int4</code> 128-bit 向量拷贝，保证全平台可编译运行；</li>
+              <li><strong><code>wmma::fragment</code>：</strong>一个 Warp 32 个线程共同持有 16×16 矩阵分片，<code>mma_sync</code> 在单条指令周期内调度 Tensor Core 完成矩阵乘累加；</li>
+              <li><strong>精度混合：</strong>输入 <code>half</code> (FP16)，累加器用 <code>float</code> (FP32) 防止溢出并保留精度。</li>
+            </ul>
+          </div>
+        </div>
+        <div style="text-align:center;"><button class="btn" onclick="goToSlide(0)">↺ 回到首页</button></div>
+      </div>
+    </section>
+  </main>
+
+<script src="../../docs/assets/slides-kit/slides.js"></script>
+<script>
+  let wmmaMode = 'single';
+  function renderWmmaGantt() {
+    document.getElementById('btnWmmaSingle').classList.toggle('active', wmmaMode === 'single');
+    document.getElementById('btnWmmaDouble').classList.toggle('active', wmmaMode === 'double');
+    const total = 8;
+    const pct = (s, d) => `left:${(s / total) * 100}%; width:${(d / total) * 100}%;`;
+
+    let lanes = [];
+    if (wmmaMode === 'single') {
+      lanes = [
+        { name: 'Global→SMEM', segs: [0, 2, 4, 6].map((s, i) => ({ s, d: 1, lbl: `Load K${i}`, bg: 'var(--cyan)', fg: '#06131c' })) },
+        { name: 'Tensor Core', segs: [1, 3, 5, 7].map((s, i) => ({ s, d: 1, lbl: `MMA K${i}`, bg: 'var(--green)', fg: '#071202' })) },
+      ];
+      document.getElementById('wmmaBadge').className = 'txn-badge txn-bad';
+      document.getElementById('wmmaBadge').textContent = '总耗时 8 拍 · Tensor Core 空闲 50%';
+    } else {
+      lanes = [
+        { name: 'cp.async DMA', segs: [
+          { s: 0, d: 1, lbl: 'Pre K0→B0', bg: 'var(--cyan)', fg: '#06131c' },
+          { s: 1, d: 1, lbl: 'K1→B1', bg: 'var(--cyan)', fg: '#06131c' },
+          { s: 2, d: 1, lbl: 'K2→B0', bg: 'var(--cyan)', fg: '#06131c' },
+          { s: 3, d: 1, lbl: 'K3→B1', bg: 'var(--cyan)', fg: '#06131c' },
+        ]},
+        { name: 'Tensor Core', segs: [
+          { s: 1, d: 1, lbl: 'MMA B0(K0)', bg: 'var(--green)', fg: '#071202' },
+          { s: 2, d: 1, lbl: 'MMA B1(K1)', bg: 'var(--green)', fg: '#071202' },
+          { s: 3, d: 1, lbl: 'MMA B0(K2)', bg: 'var(--green)', fg: '#071202' },
+          { s: 4, d: 1, lbl: 'MMA B1(K3)', bg: 'var(--green)', fg: '#071202' },
+        ]},
+      ];
+      document.getElementById('wmmaBadge').className = 'txn-badge txn-good';
+      document.getElementById('wmmaBadge').textContent = '总耗时 5 拍 · 访存完美隐藏！';
+    }
+
+    document.getElementById('wmmaGantt').innerHTML = lanes.map(ln => `
+      <div class="gantt-lane">
+        <div class="gantt-label">${ln.name}</div>
+        <div class="gantt-track">
+          ${ln.segs.map(seg => `<div class="gantt-seg" style="${pct(seg.s, seg.d)} background:${seg.bg}; color:${seg.fg};">${seg.lbl}</div>`).join('')}
+        </div>
+      </div>
+    `).join('');
+  }
+  document.getElementById('btnWmmaSingle').onclick = () => { wmmaMode = 'single'; renderWmmaGantt(); };
+  document.getElementById('btnWmmaDouble').onclick = () => { wmmaMode = 'double'; renderWmmaGantt(); };
+  renderWmmaGantt();
+</script>
+</body>
+</html>

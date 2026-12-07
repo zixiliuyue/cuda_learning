@@ -171,3 +171,10 @@ python occupancy.py
 
 - [CUDA C++ Programming Guide — Occupancy](https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#occupancy)
 - [CUDA C++ Best Practices Guide — Register Pressure & `__launch_bounds__`](https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html#occupancy)
+
+---
+
+## 图解与交互演示
+
+> 🎬 **交互式演示 PPT**：[打开 Day 08 寄存器分配与 SM Occupancy 计算器](assets/day08_occupancy_slides.html)（拖动 Block Size / Regs / Shared Mem 滑块，直观定位 SM 占用率短板）。
+

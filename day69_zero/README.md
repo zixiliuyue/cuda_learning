@@ -148,3 +148,10 @@ deepspeed --num_gpus=8 train.py --deepspeed --deepspeed_config ds_config.json
 - [ZeRO: Memory Optimizations Toward Training Trillion Parameter Models (Rajbhandari et al., 2020)](https://arxiv.org/abs/1910.02054)
 - [DeepSpeed ZeRO 官方文档](https://www.deepspeed.ai/tutorials/zero/)
 - [ZeRO-Offload / ZeRO-Infinity](https://arxiv.org/abs/2104.07857)
+
+---
+
+## 图解与交互演示
+
+> 🎬 **交互式演示 PPT**：[打开 Day 69 ZeRO-1/2/3 显存切分交互计算器](assets/day69_zero_slides.html)（切换 7.5B/70B 与 4/8/64 卡，直观对比各阶段静态显存占比与通信倍数）。
+

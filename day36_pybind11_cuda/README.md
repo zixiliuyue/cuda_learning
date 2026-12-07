@@ -152,3 +152,10 @@ print(cuda.device_name())
 1. **触发并捕获输入校验异常**：在 Python 里分别传入二维数组给 `vector_add`、以及元素数不等于 `width*width` 的数组给 `matmul`，用 `try/except RuntimeError` 捕获并打印 C++ 端抛出的 `[输入错误]` 消息，理解校验分支的价值。
 2. **新增一个导出函数**：仿照 `vector_add`，实现并用 `m.def` 导出一个 `vector_scale(a, s)`（`c[i] = a[i] * s`）的 Kernel 与包装函数，重新编译后在 Python 里调用验证，走通「加 Kernel → 加包装 → 加绑定 → 重编译 → import」的完整链路。
 3. **量化封装开销**：在 Python 端用 `time.perf_counter` 分别测量 `cuda.matmul` 与纯 NumPy `@` 的耗时，对比不同 `width`（如 256/512/1024）下的差异，思考 H2D/D2H 拷贝在总耗时中的占比与 GPU 加速的收益临界点。
+
+---
+
+## 架构图解
+
+![Python 与 CUDA C++ 互操作封装路径全景](assets/python_cuda_bindings.svg)
+

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 9: 并行归约与 Warp Shuffle 无锁原语 — 交互式演示</title>
+<link rel="stylesheet" href="../../docs/assets/slides-kit/slides.css" />
+<style>
+  .red-row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
+  .rcell {
+    padding: 10px 6px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-inset);
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    transition: all 0.2s;
+  }
+  .rcell.active { background: var(--green-soft); border-color: var(--green); font-weight: 700; }
+  .rcell.partner { background: var(--cyan-soft); border-color: var(--cyan); }
+  .rcell.idle { opacity: 0.35; }
+</style>
+</head>
+<body
+  data-badge="CUDA DAY 09"
+  data-title="并行归约：Shared Memory 树形折半与 Warp Shuffle 原语"
+  data-portal="../../docs/index.html#curriculum"
+>
+  <main class="stage">
+    <section class="slide active" data-title="封面">
+      <div class="slide-body cover">
+        <div class="cover-kicker">day09_reduction/src/main.cu</div>
+        <h1>从 atomicAdd 串行堵车到 Warp Shuffle<br/>并行树形归约 O(N) → O(log N) 演进图解</h1>
+        <p class="cover-sub">
+          <code>main.cu</code> 递进实现 <code>reduce_atomic_kernel</code>、<code>reduce_shared_kernel</code> 与 <code>reduce_warp_shuffle_kernel</code>；<br/>
+          用 <code>__shfl_down_sync(0xFFFFFFFF, val, offset)</code> 直接在 Warp 内寄存器之间折半累加。
+        </p>
+        <div class="cover-pills">
+          <div class="pill">原子争用 <strong>atomicAdd</strong></div>
+          <div class="pill">共享内存树形 <strong>sdata[tid] += sdata[tid + s]</strong></div>
+          <div class="pill">寄存器洗牌 <strong>__shfl_down_sync</strong></div>
+        </div>
+        <div><button class="btn btn-primary" onclick="goToSlide(1)">进入树形归约演示 →</button></div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="三代归约方案对比">
+      <div class="slide-header">
+        <div class="slide-title">1. 三代归约演进：为什么越靠后越快？</div>
+        <span class="slide-tag">4M float 求和实测体系</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-3">
+          <div class="card" style="border-color:rgba(251,113,133,0.45);">
+            <h3><span class="dot dot-rose"></span>1. <code>reduce_atomic_kernel</code></h3>
+            <p class="muted">400 万个线程全部用 <code>atomicAdd(d_out, d_in[tid])</code> 争抢同一个全局地址，实质退化为几乎串行排队。</p>
+          </div>
+          <div class="card" style="border-color:rgba(56,189,248,0.45);">
+            <h3><span class="dot dot-cyan"></span>2. <code>reduce_shared_kernel</code></h3>
+            <p class="muted">每线程先做 Grid-Stride 局部累加进寄存器，再写入 <code>sdata[256]</code> 做树形折半：<code>for s=128..1</code>，每层需 <code>__syncthreads()</code>，跨 Block 后再二次归约。</p>
+          </div>
+          <div class="card" style="border-color:rgba(118,185,0,0.45);">
+            <h3><span class="dot dot-green"></span>3. <code>reduce_warp_shuffle_kernel</code></h3>
+            <p class="muted">同 Warp 内 32 线程用 <code>__shfl_down_sync</code> <strong>零 Shared Memory、零 <code>__syncthreads()</code></strong> 完成最后 5 步折半，仅 Warp 0 汇总各 Warp 结果。</p>
+          </div>
+        </div>
+        <div class="tip-bar">💡 <strong>顺序折半的好处：</strong>循环用 <code>s = blockDim.x/2; s &gt; 0; s &gt;&gt;= 1</code> 配合 <code>if (tid &lt; s)</code>，比隔步配对（<code>tid % (2*s) == 0</code>）既避免了 Warp 分支分化，又消除了 Shared Memory 银行冲突！</div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="树形折半与 Shuffle 步进动画">
+      <div class="slide-header">
+        <div class="slide-title">2. 交互步进：观察 8 线程（缩微）如何完成 <span class="accent">log₂(8) = 3 步</span> 归约</div>
+        <span class="slide-tag">s = 4 → 2 → 1</span>
+      </div>
+      <div class="slide-body">
+        <div class="ctrl-row" style="justify-content:space-between;">
+          <div class="ctrl-row">
+            <button class="btn btn-primary" id="btnRedStep" type="button">下一步归约 →</button>
+            <button class="btn" id="btnRedReset" type="button">↺ 重置初始值</button>
+          </div>
+          <span class="txn-badge txn-good" id="redStepBadge">初始状态（Step 0 / 3）</span>
+        </div>
+
+        <div class="card">
+          <h3><span class="dot dot-green"></span>寄存器 / Shared Memory 元素演变（当前活跃线程绿色，被读取来源青色）</h3>
+          <div class="red-row" id="redCells"></div>
+          <div class="formula-box" id="redFormula" style="font-size:13px;"></div>
+        </div>
+
+        <div class="card">
+          <h3><span class="dot dot-cyan"></span><code>reduce_warp_shuffle_kernel</code> 核心代码片段（真实 Warp 32 线程）</h3>
+          <div class="code-block" style="font-size:12px;">
+            for (int offset = 16; offset &gt; 0; offset &gt;&gt;= 1) {<br/>
+            &nbsp;&nbsp;val += __shfl_down_sync(0xFFFFFFFF, val, offset);<br/>
+            }<br/>
+            if (lane == 0) warp_sums[warp_id] = val;  // 每个 Warp 仅写 1 个数进 Shared Memory
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" data-title="两阶段与浮点容差总结">
+      <div class="slide-header">
+        <div class="slide-title">3. 跨 Block 两阶段汇总与浮点误差说明</div>
+        <span class="slide-tag">day09_reduction</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>为什么需要启动两次 Kernel？</h3>
+            <p class="muted">CUDA 的 <code>__syncthreads()</code> 只能同步同一个 Block 内的线程。因此 <code>main.cu</code>：</p>
+            <ol style="padding-left:18px; font-size:14px; line-height:1.8;">
+              <li>第一次启动 <code>num_blocks</code> 个 Block，产出局部和数组 <code>d_block_sums</code>；</li>
+              <li>第二次仅启动 <code>&lt;&lt;&lt;1, BLOCK_SIZE&gt;&gt;&gt;</code> 单个 Block，把 <code>d_block_sums</code> 汇总到最终标量 <code>d_out</code>。</li>
+            </ol>
+          </div>
+          <div class="card">
+            <h3><span class="dot dot-amber"></span>为什么结果允许 <code>1e-4</code> 相对误差？</h3>
+            <p class="muted">浮点数加法不满足严格结合律（<code>(a+b)+c ≠ a+(b+c)</code>）。CPU 从左到右顺序累加（<code>double</code> 参考），而 GPU 按树形并行分组相加，400 万个随机 <code>float</code> 的舍入路径不同，因此采用 <code>fabs(cpu_sum) * 1e-4</code> 做相对容差检验。</p>
+          </div>
+        </div>
+        <div style="text-align:center;"><button class="btn" onclick="goToSlide(0)">↺ 回到首页</button></div>
+      </div>
+    </section>
+  </main>
+
+<script src="../../docs/assets/slides-kit/slides.js"></script>
+<script>
+  const INIT_VALS = [3, 1, 4, 1, 5, 9, 2, 6];
+  let vals = [...INIT_VALS];
+  let stepIdx = 0; // 0: init, 1: s=4, 2: s=2, 3: s=1
+  const strides = [0, 4, 2, 1];
+  const redCells = document.getElementById('redCells');
+  const redFormula = document.getElementById('redFormula');
+  const redStepBadge = document.getElementById('redStepBadge');
+
+  function renderRed() {
+    const s = strides[stepIdx];
+    redCells.innerHTML = '';
+    for (let i = 0; i < 8; i++) {
+      const c = document.createElement('div');
+      let cls = 'rcell';
+      if (stepIdx > 0) {
+        if (i < s) cls += ' active';
+        else if (i < s * 2) cls += ' partner';
+        else cls += ' idle';
+      } else {
+        cls += ' active';
+      }
+      c.className = cls;
+      c.innerHTML = `<div class="muted" style="font-size:10.5px;">t${i}</div><div style="font-size:16px;margin-top:2px;">${vals[i]}</div>`;
+      redCells.appendChild(c);
+    }
+
+    redStepBadge.textContent = stepIdx === 0 ? '初始状态 (Step 0 / 3)' : `Step ${stepIdx} / 3 · stride = ${s}`;
+    if (stepIdx === 0) {
+      redFormula.innerHTML = `初始 8 个线程各自持有局部和：[${vals.join(', ')}]，点击“下一步归约”开始树形折半。`;
+    } else if (stepIdx < 3) {
+      redFormula.innerHTML = `offset = ${s}：活跃线程 t0..t${s - 1} 执行 <code>val += __shfl_down_sync(..., val, ${s})</code>，其余线程退出归约。`;
+    } else {
+      redFormula.innerHTML = `✅ offset = 1 完成！最终总和集中在 <strong>t0 = ${vals[0]}</strong>（验证：3+1+4+1+5+9+2+6 = 31）。`;
+    }
+  }
+
+  document.getElementById('btnRedStep').onclick = () => {
+    if (stepIdx >= 3) return;
+    stepIdx++;
+    const s = strides[stepIdx];
+    for (let i = 0; i < s; i++) {
+      vals[i] += vals[i + s];
+    }
+    renderRed();
+  };
+
+  document.getElementById('btnRedReset').onclick = () => {
+    vals = [...INIT_VALS];
+    stepIdx = 0;
+    renderRed();
+  };
+  renderRed();
+</script>
+</body>
+</html>

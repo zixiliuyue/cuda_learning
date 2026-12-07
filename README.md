@@ -97,7 +97,8 @@ go test -race ./...
 
 ## 文档导航中心（`docs/`）
 
-- 🌐 **交互式全景门户**：[docs/index.html](docs/index.html)（支持 `Ctrl+K` 全局检索、按岗位路线过滤、学习进度本地勾选与 JSON 备份）
+- 🌐 **交互式全景门户**：[docs/index.html](docs/index.html)（支持 `Ctrl+K` 全局检索、按岗位路线过滤、学习进度本地勾选、离线图文阅读器及**图解与演示画廊**）
+- 🎬 **交互式图解与静态架构图**：全仓已配齐 **16 套交互式动画 Slides**（如 [Day 03 内存映射演示](day03_matrix_add/day03_memory_slides.html)、[Day 04 银行冲突模拟器](day04_matrix_transpose/assets/day04_bank_conflict_slides.html)、[Day 94 原生 PagedAttention](day94_paged_attention_cuda/assets/day94_paged_attention_slides.html)）与 **10 张 SVG 架构图**，可在门户画廊或各天 `README.md` 直接打开
 - 📖 **完整学习大纲**：[Day 01–40 基础大纲](docs/guides/CURRICULUM_01_40.md) · [Day 41–94 进阶与补强大纲](docs/guides/CURRICULUM_41_94.md)
 - ✅ **阶段验收自检**：[14 阶段自检清单](docs/guides/STAGE_CHECKLISTS.md)
 - ⚡ **速查与排错**：[CUDA API 速查表](docs/guides/CHEATSHEET.md) · [常见踩坑指南（22 条）](docs/guides/COMMON_PITFALLS.md)

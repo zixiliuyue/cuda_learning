@@ -53,3 +53,10 @@ cd day04_matrix_transpose
 1. **扩大调试范围**：修改调试 Kernel 的打印条件（如放宽到 `threadIdx.x < 4 && threadIdx.y < 4`，或换一个 Block），验证线程 (x,y) 与输入/输出一维索引的对应关系。
 2. **共享内存优化转置**：新增一个使用 `__shared__ float tile[16][16]` 的转置 Kernel，先按行合并读入共享内存、`__syncthreads()` 后再按合并方式写回，对比它与朴素版本的 Kernel 耗时。
 3. **消除 Bank Conflict**：在上一步基础上把共享内存数组改为 `tile[16][16+1]`（padding 一列），观察耗时是否进一步下降，理解 Bank Conflict 的影响（衔接 Day 6）。
+
+---
+
+## 图解与交互演示
+
+> 🎬 **交互式演示 PPT**：[打开 Day 04 矩阵转置与 32-Bank 银行冲突模拟器](assets/day04_bank_conflict_slides.html)（支持实时切换 `PAD=0` vs `PAD=1` 并观察 32 个物理 Bank 的并发命中分布）。
+

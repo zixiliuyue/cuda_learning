@@ -112,3 +112,10 @@ Windows：`.\build.bat`
 
 - [Transformers KV Cache 解析 (HuggingFace)](https://huggingface.co/docs/transformers/main/en/kv_cache)
 - [Efficiently Scaling Transformer Inference (Google)](https://arxiv.org/abs/2211.05102)
+
+---
+
+## 图解与交互演示
+
+> 🎬 **交互式演示 PPT**：[打开 Day 49 KV Cache 增量 Decode 步进演示](assets/day49_kv_cache_slides.html)（对比无缓存 `O(T²)` 与启用缓存 `O(T)` 投影节省比例及 MHA/GQA/MLA 显存账本）。
+

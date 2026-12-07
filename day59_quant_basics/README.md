@@ -136,3 +136,10 @@ cd day59_quant_basics
 
 - [PyTorch Quantization 文档](https://pytorch.org/docs/stable/quantization.html)
 - [Google《Quantizing deep convolutional networks for efficient inference》白皮书](https://arxiv.org/abs/1806.08342)
+
+---
+
+## 架构图解
+
+![定点量化原理与离群值隔离对比](assets/quantization_overview.svg)
+
