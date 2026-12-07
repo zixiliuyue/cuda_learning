@@ -13,6 +13,7 @@
 ### CUDA 程序结构
 
 CUDA 程序由两部分组成：
+
 - **主机代码 (Host Code)**: 在 CPU 上执行，负责数据准备、Kernel 启动、结果收集
 - **设备代码 (Device Code)**: 在 GPU 上执行，即 Kernel 函数
 
@@ -28,24 +29,26 @@ kernel_name<<<grid_dim, block_dim>>>(arguments);
 
 ### 线程索引系统
 
-| 变量 | 含义 | 范围 |
-|------|------|------|
-| `threadIdx.x` | 线程在 Block 内的索引 | `[0, blockDim.x - 1]` |
-| `blockIdx.x` | Block 在 Grid 内的索引 | `[0, gridDim.x - 1]` |
-| `blockDim.x` | Block 包含的线程数 | 启动时指定 |
-| `gridDim.x` | Grid 包含的 Block 数 | 启动时指定 |
+
+| 变量          | 含义                   | 范围                  |
+| ------------- | ---------------------- | --------------------- |
+| `threadIdx.x` | 线程在 Block 内的索引  | `[0, blockDim.x - 1]` |
+| `blockIdx.x`  | Block 在 Grid 内的索引 | `[0, gridDim.x - 1]`  |
+| `blockDim.x`  | Block 包含的线程数     | 启动时指定            |
+| `gridDim.x`   | Grid 包含的 Block 数   | 启动时指定            |
 
 **全局线程 ID** = `blockIdx.x * blockDim.x + threadIdx.x`
 
 ## 文件说明
 
-| 文件 | 说明 |
-|------|------|
-| `src/main.cu` | C++/CUDA 主程序 |
+
+| 文件                   | 说明                  |
+| ---------------------- | --------------------- |
+| `src/main.cu`          | C++/CUDA 主程序       |
 | `python/hello_cuda.py` | Python/Numba 等价实现 |
-| `CMakeLists.txt` | CMake 构建配置 |
-| `build.bat` | Windows 一键编译 |
-| `build.sh` | macOS/Linux 一键编译 |
+| `CMakeLists.txt`       | CMake 构建配置        |
+| `build.bat`            | Windows 一键编译      |
+| `build.sh`             | macOS/Linux 一键编译  |
 
 ## 编译与运行
 
@@ -113,12 +116,14 @@ python hello_cuda.py
 **Q: 编译报错 "fatal error: cuda_runtime.h: No such file"?**
 
 A: CUDA Toolkit 未安装或未正确配置。检查：
+
 - Windows: `C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.8\include` 是否存在
 - 环境变量 `CUDA_PATH` 是否设置
 
 **Q: 运行时显示 "未检测到 NVIDIA GPU 设备"?**
 
 A: 可能原因：
+
 1. 显卡驱动未安装或版本过旧
 2. 使用的是集成显卡而非独立显卡
 3. 在远程服务器上运行，需要通过 `nvidia-smi` 检查 GPU 状态

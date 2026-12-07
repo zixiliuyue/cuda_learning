@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 580" width="1220" height="580">
+  <defs>
+    <style>
+      .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 21px; font-weight: 700; fill: #0F172A; }
+      .subtitle { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13px; fill: #475569; }
+      .lane-title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 14px; font-weight: 700; }
+      .box-title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13px; font-weight: 700; fill: #1E293B; }
+      .box-sub { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'PingFang SC', 'Microsoft YaHei', monospace; font-size: 11px; fill: #475569; }
+      .edge-label { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 11px; font-weight: 600; fill: #334155; }
+      .badge-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 11.5px; font-weight: 600; }
+      .banner-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 12px; font-weight: 600; fill: #1E40AF; }
+    </style>
+
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#EA580C" />
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+    </marker>
+    <marker id="arrow-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B" />
+    </marker>
+  </defs>
+
+  <!-- 背景 -->
+  <rect width="1220" height="580" fill="#F8FAFC" rx="12" />
+
+  <!-- 页头标题 -->
+  <text x="28" y="38" class="title">存储介质到 GPU 显存的三条物理 I/O 路径对比架构图</text>
+  <text x="28" y="60" class="subtitle">核心差异：数据面拷贝次数、是否经过 CPU 可分页内存（Bounce Buffer）以及能否隐藏 PCIe 传输延迟</text>
+
+  <!-- ==================== 路径 A ==================== -->
+  <rect x="24" y="78" width="1172" height="136" rx="10" fill="#FFF7ED" stroke="#FDBA74" stroke-width="1.5" />
+  <rect x="38" y="88" width="430" height="24" rx="5" fill="#FFEDD5" />
+  <text x="48" y="105" class="lane-title" fill="#C2410C">路径 A：传统常规路径（fopen / fread + malloc + cudaMemcpy）</text>
+
+  <!-- 节点 A1 -->
+  <rect x="44" y="128" width="146" height="62" rx="8" fill="#FFFFFF" stroke="#FB923C" stroke-width="1.5" />
+  <text x="117" y="154" text-anchor="middle" class="box-title">硬盘 / NVMe SSD</text>
+  <text x="117" y="174" text-anchor="middle" class="box-sub">磁盘文件数据</text>
+
+  <!-- 节点 A2 -->
+  <rect x="238" y="128" width="166" height="62" rx="8" fill="#FFFFFF" stroke="#FB923C" stroke-width="1.5" />
+  <text x="321" y="154" text-anchor="middle" class="box-title">OS 内核页缓存</text>
+  <text x="321" y="174" text-anchor="middle" class="box-sub">Page Cache (RAM)</text>
+
+  <!-- 节点 A3 -->
+  <rect x="452" y="128" width="172" height="62" rx="8" fill="#FFFFFF" stroke="#FB923C" stroke-width="1.5" />
+  <text x="538" y="154" text-anchor="middle" class="box-title">用户态可分页内存</text>
+  <text x="538" y="174" text-anchor="middle" class="box-sub">malloc (Pageable)</text>
+
+  <!-- 节点 A4 -->
+  <rect x="672" y="128" width="194" height="62" rx="8" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.5" />
+  <text x="769" y="154" text-anchor="middle" class="box-title">驱动锁页中转缓冲区</text>
+  <text x="769" y="174" text-anchor="middle" class="box-sub">Pinned Bounce Buffer</text>
+
+  <!-- 节点 A5 -->
+  <rect x="918" y="128" width="136" height="62" rx="8" fill="#FFFFFF" stroke="#EA580C" stroke-width="1.8" />
+  <text x="986" y="154" text-anchor="middle" class="box-title">GPU 显存</text>
+  <text x="986" y="174" text-anchor="middle" class="box-sub">Device VRAM</text>
+
+  <!-- 路径 A 箭头 -->
+  <line x1="190" y1="159" x2="234" y2="159" stroke="#EA580C" stroke-width="2" marker-end="url(#arrow-orange)" />
+  <text x="214" y="148" text-anchor="middle" class="edge-label">DMA</text>
+
+  <line x1="404" y1="159" x2="448" y2="159" stroke="#EA580C" stroke-width="2" marker-end="url(#arrow-orange)" />
+  <text x="428" y="148" text-anchor="middle" class="edge-label">CPU拷贝</text>
+
+  <line x1="624" y1="159" x2="668" y2="159" stroke="#EA580C" stroke-width="2" marker-end="url(#arrow-orange)" />
+  <text x="648" y="148" text-anchor="middle" class="edge-label">CPU拷贝</text>
+
+  <line x1="866" y1="159" x2="914" y2="159" stroke="#EA580C" stroke-width="2" marker-end="url(#arrow-orange)" />
+  <text x="892" y="148" text-anchor="middle" class="edge-label">PCIe DMA</text>
+
+  <!-- 路径 A 摘要标签 -->
+  <rect x="1068" y="124" width="116" height="70" rx="8" fill="#FFEDD5" stroke="#FB923C" stroke-width="1" />
+  <text x="1126" y="145" text-anchor="middle" class="badge-text" fill="#9A3412">3~4 次数据拷贝</text>
+  <text x="1126" y="164" text-anchor="middle" class="badge-text" fill="#9A3412">重占 CPU 带宽</text>
+  <text x="1126" y="183" text-anchor="middle" class="badge-text" fill="#9A3412">串行阻塞耗时高</text>
+
+  <!-- ==================== 路径 B ==================== -->
+  <rect x="24" y="232" width="1172" height="164" rx="10" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5" />
+  <rect x="38" y="242" width="530" height="24" rx="5" fill="#DBEAFE" />
+  <text x="48" y="259" class="lane-title" fill="#1D4ED8">路径 B：现代训练标配（mmap / 预取 + 锁页内存 + CUDA 流异步重叠）</text>
+
+  <!-- 节点 B1 -->
+  <rect x="44" y="280" width="178" height="62" rx="8" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.5" />
+  <text x="133" y="306" text-anchor="middle" class="box-title">并行存储 / 本地 NVMe</text>
+  <text x="133" y="326" text-anchor="middle" class="box-sub">大块分片 (.bin / .tar)</text>
+
+  <!-- 节点 B2 -->
+  <rect x="284" y="280" width="208" height="62" rx="8" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.5" />
+  <text x="388" y="306" text-anchor="middle" class="box-title">OS 页缓存 / 后台 Workers</text>
+  <text x="388" y="326" text-anchor="middle" class="box-sub">mmap + 多进程组 Batch</text>
+
+  <!-- 节点 B3 -->
+  <rect x="556" y="280" width="224" height="62" rx="8" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.5" />
+  <text x="668" y="306" text-anchor="middle" class="box-title">主机锁页内存 (Pinned)</text>
+  <text x="668" y="326" text-anchor="middle" class="box-sub">cudaMallocHost / pin_memory</text>
+
+  <!-- 节点 B4 -->
+  <rect x="874" y="280" width="180" height="62" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.8" />
+  <text x="964" y="306" text-anchor="middle" class="box-title">GPU 显存 (VRAM)</text>
+  <text x="964" y="326" text-anchor="middle" class="box-sub">独立传输 Stream 接收</text>
+
+  <!-- 路径 B 箭头 -->
+  <line x1="222" y1="311" x2="280" y2="311" stroke="#2563EB" stroke-width="2" marker-end="url(#arrow-blue)" />
+  <text x="253" y="300" text-anchor="middle" class="edge-label">按需读取</text>
+
+  <line x1="492" y1="311" x2="552" y2="311" stroke="#2563EB" stroke-width="2" marker-end="url(#arrow-blue)" />
+  <text x="524" y="300" text-anchor="middle" class="edge-label">写入锁页区</text>
+
+  <line x1="780" y1="311" x2="870" y2="311" stroke="#2563EB" stroke-width="2.2" marker-end="url(#arrow-blue)" />
+  <text x="827" y="299" text-anchor="middle" class="edge-label">cudaMemcpyAsync</text>
+  <text x="827" y="328" text-anchor="middle" class="box-sub" fill="#1D4ED8">PCIe DMA 直读</text>
+
+  <!-- 路径 B 底部说明条 -->
+  <rect x="284" y="354" width="770" height="30" rx="6" fill="#DBEAFE" stroke="#60A5FA" stroke-dasharray="4 3" stroke-width="1.2" />
+  <text x="669" y="373" text-anchor="middle" class="banner-text">核心优势：消除驱动 Bounce Buffer 二次拷贝；GPU 算 Batch N 时，PCIe 后台异步传 Batch N+1（时间掩盖）</text>
+
+  <!-- 路径 B 摘要标签 -->
+  <rect x="1068" y="280" width="116" height="84" rx="8" fill="#DBEAFE" stroke="#60A5FA" stroke-width="1" />
+  <text x="1126" y="303" text-anchor="middle" class="badge-text" fill="#1E40AF">零中转拷贝</text>
+  <text x="1126" y="324" text-anchor="middle" class="badge-text" fill="#1E40AF">计算传输重叠</text>
+  <text x="1126" y="345" text-anchor="middle" class="badge-text" fill="#1E40AF">大模型样本主力</text>
+
+  <!-- ==================== 路径 C ==================== -->
+  <rect x="24" y="414" width="1172" height="146" rx="10" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.5" />
+  <rect x="38" y="424" width="490" height="24" rx="5" fill="#D1FAE5" />
+  <text x="48" y="441" class="lane-title" fill="#047857">路径 C：硬件直通路径（NVIDIA GPUDirect Storage / cuFile API）</text>
+
+  <!-- 节点 C1 -->
+  <rect x="44" y="462" width="210" height="72" rx="8" fill="#FFFFFF" stroke="#10B981" stroke-width="1.6" />
+  <text x="149" y="492" text-anchor="middle" class="box-title">NVMe SSD / RDMA 存储</text>
+  <text x="149" y="514" text-anchor="middle" class="box-sub">需块对齐原始二进制数据</text>
+
+  <!-- 节点 C2（控制面） -->
+  <rect x="404" y="496" width="320" height="48" rx="8" fill="#F8FAFC" stroke="#94A3B8" stroke-dasharray="4 3" stroke-width="1.4" />
+  <text x="564" y="516" text-anchor="middle" class="box-title" fill="#475569">CPU 控制面（仅发命令，不碰数据）</text>
+  <text x="564" y="534" text-anchor="middle" class="box-sub">cuFileRead: 解析文件偏移与物理块地址</text>
+
+  <!-- 节点 C3 -->
+  <rect x="874" y="462" width="180" height="72" rx="8" fill="#FFFFFF" stroke="#059669" stroke-width="1.8" />
+  <text x="964" y="492" text-anchor="middle" class="box-title">GPU 显存 (VRAM)</text>
+  <text x="964" y="514" text-anchor="middle" class="box-sub">cuFile 显存缓冲区直收</text>
+
+  <!-- 路径 C 主直通箭头 -->
+  <line x1="254" y1="478" x2="868" y2="478" stroke="#059669" stroke-width="3" marker-end="url(#arrow-green)" />
+  <rect x="354" y="446" width="420" height="24" rx="4" fill="#D1FAE5" />
+  <text x="564" y="462" text-anchor="middle" class="edge-label" fill="#065F46">PCIe P2P DMA 直传（仅 1 次数据面拷贝，彻底绕过 CPU 内存）</text>
+
+  <!-- 控制面虚线指示 -->
+  <line x1="404" y1="520" x2="258" y2="520" stroke="#64748B" stroke-width="1.3" stroke-dasharray="3 3" marker-end="url(#arrow-gray)" />
+  <line x1="564" y1="496" x2="564" y2="482" stroke="#64748B" stroke-width="1.3" stroke-dasharray="3 3" marker-end="url(#arrow-gray)" />
+
+  <!-- 路径 C 摘要标签 -->
+  <rect x="1068" y="462" width="116" height="72" rx="8" fill="#D1FAE5" stroke="#34D399" stroke-width="1" />
+  <text x="1126" y="483" text-anchor="middle" class="badge-text" fill="#065F46">1 次拷贝直达</text>
+  <text x="1126" y="502" text-anchor="middle" class="badge-text" fill="#065F46">零 CPU 内存占</text>
+  <text x="1126" y="521" text-anchor="middle" class="badge-text" fill="#065F46">大权重 / 视频</text>
+</svg>

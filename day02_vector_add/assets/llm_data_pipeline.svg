@@ -1,0 +1,274 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 820" width="1240" height="820">
+  <defs>
+    <style>
+      .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 21px; font-weight: 700; fill: #0F172A; }
+      .subtitle { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13px; fill: #475569; }
+      .col-title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13.5px; font-weight: 700; }
+      .card-title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 12.5px; font-weight: 700; fill: #1E293B; }
+      .card-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 11px; fill: #475569; }
+      .card-mono { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, 'PingFang SC', 'Microsoft YaHei', monospace; font-size: 10.5px; fill: #334155; }
+      .edge-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 10.5px; font-weight: 600; fill: #334155; }
+      .gantt-label { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 12px; font-weight: 700; fill: #1E293B; }
+      .gantt-block { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 11px; font-weight: 600; }
+      .footer-text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 12px; font-weight: 600; fill: #065F46; }
+    </style>
+
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706" />
+    </marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB" />
+    </marker>
+    <marker id="arr-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4F46E5" />
+    </marker>
+    <marker id="arr-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+    </marker>
+  </defs>
+
+  <!-- 画布背景 -->
+  <rect width="1240" height="820" fill="#F8FAFC" rx="12" />
+
+  <!-- 页头标题 -->
+  <text x="28" y="38" class="title">现代大模型训练海量数据读取全景架构图（TB ~ PB 级数据流与异步掩盖）</text>
+  <text x="28" y="60" class="subtitle">核心原则：离线消除随机小文件与解析开销，训练期通过 "CPU 多进程预取 + 锁页内存 + 独立 CUDA 流异步拷贝" 把 I/O 藏在 GPU 计算背后</text>
+
+  <!-- ==================== 第 1 列：离线预处理层 ==================== -->
+  <rect x="24" y="78" width="206" height="442" rx="10" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.5" />
+  <rect x="34" y="88" width="186" height="24" rx="5" fill="#FEF3C7" />
+  <text x="127" y="105" text-anchor="middle" class="col-title" fill="#B45309">1. 离线预处理层（训练前）</text>
+
+  <rect x="36" y="124" width="182" height="82" rx="8" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.3" />
+  <text x="127" y="145" text-anchor="middle" class="card-title">原始异构语料</text>
+  <text x="127" y="165" text-anchor="middle" class="card-text">TB~PB 级碎片文件</text>
+  <text x="127" y="183" text-anchor="middle" class="card-mono">.txt / .json / .jpg / .mp4</text>
+
+  <line x1="127" y1="206" x2="127" y2="236" stroke="#D97706" stroke-width="1.8" marker-end="url(#arr-amber)" />
+  <text x="134" y="224" class="edge-text" fill="#B45309">百核 CPU 清洗</text>
+
+  <rect x="36" y="240" width="182" height="86" rx="8" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.3" />
+  <text x="127" y="261" text-anchor="middle" class="card-title">去重与离线分词</text>
+  <text x="127" y="281" text-anchor="middle" class="card-text">Tokenizer 转整数 ID</text>
+  <text x="127" y="299" text-anchor="middle" class="card-text">训练期彻底零文本解析</text>
+
+  <line x1="127" y1="326" x2="127" y2="356" stroke="#D97706" stroke-width="1.8" marker-end="url(#arr-amber)" />
+  <text x="134" y="344" class="edge-text" fill="#B45309">大块顺序打包</text>
+
+  <rect x="36" y="360" width="182" height="144" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.4" />
+  <text x="127" y="382" text-anchor="middle" class="card-title">连续大文件分片 (Shard)</text>
+  <text x="127" y="405" text-anchor="middle" class="card-text">LLM：Megatron 格式</text>
+  <text x="127" y="423" text-anchor="middle" class="card-mono">.bin (Token IDs) + .idx</text>
+  <text x="127" y="449" text-anchor="middle" class="card-text">多模态：大包分片格式</text>
+  <text x="127" y="467" text-anchor="middle" class="card-mono">WebDataset .tar / Parquet</text>
+  <text x="127" y="489" text-anchor="middle" class="card-text" fill="#92400E">消灭海量小文件 MDS 爆炸</text>
+
+  <!-- ==================== 第 2 列：存储与缓存层 ==================== -->
+  <rect x="258" y="78" width="204" height="442" rx="10" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5" />
+  <rect x="268" y="88" width="184" height="24" rx="5" fill="#E2E8F0" />
+  <text x="360" y="105" text-anchor="middle" class="col-title" fill="#334155">2. 分布式存储与缓存层</text>
+
+  <rect x="270" y="124" width="180" height="110" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.3" />
+  <text x="360" y="146" text-anchor="middle" class="card-title">共享存储集群</text>
+  <text x="360" y="168" text-anchor="middle" class="card-text">并行文件系统：Lustre / GPFS</text>
+  <text x="360" y="186" text-anchor="middle" class="card-text">条带化打散多 OST 并行读</text>
+  <text x="360" y="206" text-anchor="middle" class="card-text">或远端对象存储（S3）</text>
+
+  <line x1="360" y1="234" x2="360" y2="266" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-slate)" />
+  <text x="367" y="254" class="edge-text">高带宽流式读</text>
+
+  <rect x="270" y="270" width="180" height="124" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.3" />
+  <text x="360" y="290" text-anchor="middle" class="card-title">本地读盘 / 缓存模式</text>
+  <text x="360" y="311" text-anchor="middle" class="card-text">单机可容纳（数 TB）：</text>
+  <text x="360" y="328" text-anchor="middle" class="card-mono">mmap 共享 Page Cache</text>
+  <text x="360" y="350" text-anchor="middle" class="card-text">超大规模（数十 TB~PB）：</text>
+  <text x="360" y="367" text-anchor="middle" class="card-mono">Streaming 流式拉取</text>
+  <text x="360" y="383" text-anchor="middle" class="card-text">本地 NVMe 环形缓存淘汰</text>
+
+  <rect x="270" y="408" width="180" height="96" rx="8" fill="#E2E8F0" stroke="#64748B" stroke-width="1.2" />
+  <text x="360" y="432" text-anchor="middle" class="card-title">数据并行分片切分</text>
+  <text x="360" y="454" text-anchor="middle" class="card-text">按 DP Rank 切分数据分片</text>
+  <text x="360" y="473" text-anchor="middle" class="card-text">各节点读取互不重叠的数据</text>
+  <text x="360" y="492" text-anchor="middle" class="card-text">总存储吞吐随节点线性扩展</text>
+
+  <!-- ==================== 第 3 列：CPU 预处理层 ==================== -->
+  <rect x="490" y="78" width="224" height="442" rx="10" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.5" />
+  <rect x="500" y="88" width="204" height="24" rx="5" fill="#DBEAFE" />
+  <text x="602" y="105" text-anchor="middle" class="col-title" fill="#1D4ED8">3. CPU DataLoader 层</text>
+
+  <rect x="502" y="124" width="200" height="96" rx="8" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.3" />
+  <text x="602" y="146" text-anchor="middle" class="card-title">多进程后台预取 (Workers)</text>
+  <text x="602" y="167" text-anchor="middle" class="card-mono">num_workers = 4~8 / GPU</text>
+  <text x="602" y="185" text-anchor="middle" class="card-mono">persistent_workers = True</text>
+  <text x="602" y="203" text-anchor="middle" class="card-mono">prefetch_factor 提前入队</text>
+
+  <line x1="602" y1="220" x2="602" y2="246" stroke="#2563EB" stroke-width="1.8" marker-end="url(#arr-blue)" />
+  <text x="609" y="236" class="edge-text" fill="#1D4ED8">组装 Batch</text>
+
+  <rect x="502" y="250" width="200" height="120" rx="8" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.3" />
+  <text x="602" y="270" text-anchor="middle" class="card-title">两级乱序与序列拼接</text>
+  <text x="602" y="291" text-anchor="middle" class="card-text">两级 Shuffle：分片级打乱</text>
+  <text x="602" y="308" text-anchor="middle" class="card-text">+ 内存 Buffer 随机抽样</text>
+  <text x="602" y="330" text-anchor="middle" class="card-text">Sequence Packing：按 &lt;EOS&gt;</text>
+  <text x="602" y="347" text-anchor="middle" class="card-text">拼满 4K/8K，消灭 Padding</text>
+
+  <line x1="602" y1="370" x2="602" y2="392" stroke="#2563EB" stroke-width="1.8" marker-end="url(#arr-blue)" />
+  <text x="609" y="385" class="edge-text" fill="#1D4ED8">写入锁定页</text>
+
+  <rect x="502" y="396" width="200" height="108" rx="8" fill="#DBEAFE" stroke="#2563EB" stroke-width="1.5" />
+  <text x="602" y="418" text-anchor="middle" class="card-title">主机锁页内存 (Pinned)</text>
+  <text x="602" y="439" text-anchor="middle" class="card-mono">cudaMallocHost / pin_memory</text>
+  <text x="602" y="459" text-anchor="middle" class="card-text">锁定物理页不被 OS 换出</text>
+  <text x="602" y="479" text-anchor="middle" class="card-text">消除驱动 Bounce Buffer 拷贝</text>
+
+  <!-- ==================== 第 4 列：PCIe 与异步流层 ==================== -->
+  <rect x="742" y="78" width="196" height="442" rx="10" fill="#EEF2FF" stroke="#A5B4FC" stroke-width="1.5" />
+  <rect x="752" y="88" width="176" height="24" rx="5" fill="#E0E7FF" />
+  <text x="840" y="105" text-anchor="middle" class="col-title" fill="#4338CA">4. PCIe 与异步流层</text>
+
+  <rect x="754" y="124" width="172" height="132" rx="8" fill="#FFFFFF" stroke="#6366F1" stroke-width="1.4" />
+  <text x="840" y="148" text-anchor="middle" class="card-title">独立 H2D 传输流</text>
+  <text x="840" y="169" text-anchor="middle" class="card-mono">Transfer Stream</text>
+  <text x="840" y="191" text-anchor="middle" class="card-mono">cudaMemcpyAsync</text>
+  <text x="840" y="209" text-anchor="middle" class="card-mono">(non_blocking = True)</text>
+  <text x="840" y="233" text-anchor="middle" class="card-text">经 PCIe DMA 后台异步推送</text>
+
+  <line x1="840" y1="256" x2="840" y2="288" stroke="#4F46E5" stroke-width="1.8" marker-end="url(#arr-indigo)" />
+  <text x="847" y="276" class="edge-text" fill="#4338CA">打点同步</text>
+
+  <rect x="754" y="292" width="172" height="104" rx="8" fill="#E0E7FF" stroke="#4F46E5" stroke-width="1.4" />
+  <text x="840" y="314" text-anchor="middle" class="card-title">CUDA Event 同步控制</text>
+  <text x="840" y="335" text-anchor="middle" class="card-mono">cudaEventRecord</text>
+  <text x="840" y="353" text-anchor="middle" class="card-mono">+ cudaStreamWaitEvent</text>
+  <text x="840" y="375" text-anchor="middle" class="card-text">GPU 侧通知计算流就绪</text>
+
+  <rect x="754" y="414" width="172" height="90" rx="8" fill="#ECFDF5" stroke="#10B981" stroke-dasharray="4 3" stroke-width="1.4" />
+  <text x="840" y="436" text-anchor="middle" class="card-title" fill="#047857">高速旁路：GDS / DALI</text>
+  <text x="840" y="456" text-anchor="middle" class="card-text">Checkpoint 百 GB 秒级加载</text>
+  <text x="840" y="474" text-anchor="middle" class="card-text">视频/图片直读 + GPU 解码</text>
+  <text x="840" y="492" text-anchor="middle" class="card-mono" fill="#065F46">cuFileRead 直写 VRAM</text>
+
+  <!-- ==================== 第 5 列：多卡并行与 GPU 计算层 ==================== -->
+  <rect x="966" y="78" width="250" height="442" rx="10" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.5" />
+  <rect x="976" y="88" width="230" height="24" rx="5" fill="#D1FAE5" />
+  <text x="1091" y="105" text-anchor="middle" class="col-title" fill="#047857">5. 多卡分发与 GPU 计算层</text>
+
+  <rect x="978" y="124" width="226" height="122" rx="8" fill="#FFFFFF" stroke="#10B981" stroke-width="1.4" />
+  <text x="1091" y="146" text-anchor="middle" class="card-title">3D 并行读数分工（单机多卡）</text>
+  <text x="1091" y="168" text-anchor="middle" class="card-text">同组 TP/PP 卡吃同一份 Batch</text>
+  <text x="1091" y="187" text-anchor="middle" class="card-text">仅由 TP Rank 0 读盘并传入显存</text>
+  <text x="1091" y="207" text-anchor="middle" class="card-text">避免 8 张卡重复读爆存储</text>
+  <text x="1091" y="227" text-anchor="middle" class="card-mono" fill="#047857">NVLink / NCCL Broadcast 广播</text>
+
+  <line x1="1091" y1="246" x2="1091" y2="278" stroke="#059669" stroke-width="1.8" marker-end="url(#arr-emerald)" />
+  <text x="1098" y="266" class="edge-text" fill="#047857">Compute Stream</text>
+
+  <rect x="978" y="282" width="226" height="114" rx="8" fill="#D1FAE5" stroke="#059669" stroke-width="1.6" />
+  <text x="1091" y="304" text-anchor="middle" class="card-title">GPU 显存与矩阵计算核心</text>
+  <text x="1091" y="326" text-anchor="middle" class="card-text">Tensor Core 全速前向/反向</text>
+  <text x="1091" y="346" text-anchor="middle" class="card-mono">AllReduce / ReduceScatter</text>
+  <text x="1091" y="368" text-anchor="middle" class="card-mono" fill="#065F46">Step 耗时约 100~300 ms</text>
+
+  <rect x="978" y="414" width="226" height="90" rx="8" fill="#FFFFFF" stroke="#34D399" stroke-width="1.3" />
+  <text x="1091" y="437" text-anchor="middle" class="card-title">端到端吞吐成效</text>
+  <text x="1091" y="458" text-anchor="middle" class="card-text">GPU 算力利用率（MFU）最大化</text>
+  <text x="1091" y="478" text-anchor="middle" class="card-text">宏观数据等待空隙 ≈ 0 ms</text>
+
+  <!-- ==================== 跨列连接箭头 ==================== -->
+  <!-- 列1 -> 列2 (离线打包写入存储) -->
+  <line x1="218" y1="432" x2="266" y2="180" stroke="#D97706" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arr-amber)" />
+
+  <!-- 列2 -> 列3 (存储 mmap/Streaming 进入 Workers) -->
+  <path d="M 450 328 L 476 328 L 476 172 L 498 172" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arr-slate)" />
+
+  <!-- 列3 -> 列4 (Pinned Memory 进入 Transfer Stream) -->
+  <path d="M 702 450 L 728 450 L 728 190 L 750 190" fill="none" stroke="#2563EB" stroke-width="2.2" marker-end="url(#arr-blue)" />
+
+  <!-- 列4 -> 列5 (Transfer Stream / Event 进入 TP Rank 0 显存 & 计算流) -->
+  <line x1="926" y1="190" x2="974" y2="190" stroke="#4F46E5" stroke-width="2.2" marker-end="url(#arr-indigo)" />
+  <line x1="926" y1="344" x2="974" y2="344" stroke="#4F46E5" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arr-indigo)" />
+
+  <!-- 旁路 GDS 直通 GPU -->
+  <path d="M 450 180 L 468 180 L 468 526 L 736 526 L 736 458 L 750 458" fill="none" stroke="#10B981" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arr-emerald)" />
+  <path d="M 926 458 L 950 458 L 950 368 L 974 368" fill="none" stroke="#059669" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arr-emerald)" />
+
+  <!-- ==================== 下半部：异步重叠时序图 (Time Hiding) ==================== -->
+  <rect x="24" y="542" width="1192" height="258" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" />
+  <text x="40" y="568" class="col-title" fill="#0F172A">异步重叠时序图（Time Hiding）：为什么读盘与 PCIe 传输对训练速度表现为 "0 延迟"？</text>
+  <text x="1198" y="568" text-anchor="end" class="card-text">时间轴推进 ───────────▶</text>
+
+  <!-- 时间轴参考网格线 -->
+  <line x1="220" y1="582" x2="1198" y2="582" stroke="#E2E8F0" stroke-width="1" />
+  <line x1="450" y1="584" x2="450" y2="746" stroke="#94A3B8" stroke-width="1" stroke-dasharray="3 3" />
+  <line x1="646" y1="584" x2="646" y2="746" stroke="#94A3B8" stroke-width="1" stroke-dasharray="3 3" />
+  <line x1="842" y1="584" x2="842" y2="746" stroke="#94A3B8" stroke-width="1" stroke-dasharray="3 3" />
+
+  <!-- 泳道 1：CPU Workers -->
+  <text x="40" y="616" class="gantt-label" fill="#1D4ED8">CPU Workers</text>
+  <text x="40" y="632" class="card-text">读盘 / 解压 / 组 Batch</text>
+
+  <rect x="220" y="594" width="128" height="38" rx="6" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.2" />
+  <text x="284" y="617" text-anchor="middle" class="gantt-block" fill="#1E40AF">准备 Batch 1</text>
+
+  <rect x="358" y="594" width="128" height="38" rx="6" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.2" />
+  <text x="422" y="617" text-anchor="middle" class="gantt-block" fill="#1E40AF">准备 Batch 2</text>
+
+  <rect x="496" y="594" width="128" height="38" rx="6" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.2" />
+  <text x="560" y="617" text-anchor="middle" class="gantt-block" fill="#1E40AF">准备 Batch 3</text>
+
+  <rect x="634" y="594" width="128" height="38" rx="6" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.2" />
+  <text x="698" y="617" text-anchor="middle" class="gantt-block" fill="#1E40AF">准备 Batch 4</text>
+
+  <rect x="772" y="594" width="128" height="38" rx="6" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.2" />
+  <text x="836" y="617" text-anchor="middle" class="gantt-block" fill="#1E40AF">准备 Batch 5</text>
+
+  <!-- 泳道 2：PCIe 总线 -->
+  <text x="40" y="668" class="gantt-label" fill="#4338CA">PCIe Transfer Stream</text>
+  <text x="40" y="684" class="card-text">Pinned → GPU 异步拷贝</text>
+
+  <rect x="348" y="646" width="102" height="38" rx="6" fill="#E0E7FF" stroke="#6366F1" stroke-width="1.2" />
+  <text x="399" y="669" text-anchor="middle" class="gantt-block" fill="#3730A3">H2D Batch 1</text>
+
+  <rect x="486" y="646" width="102" height="38" rx="6" fill="#E0E7FF" stroke="#6366F1" stroke-width="1.2" />
+  <text x="537" y="669" text-anchor="middle" class="gantt-block" fill="#3730A3">H2D Batch 2</text>
+
+  <rect x="624" y="646" width="102" height="38" rx="6" fill="#E0E7FF" stroke="#6366F1" stroke-width="1.2" />
+  <text x="675" y="669" text-anchor="middle" class="gantt-block" fill="#3730A3">H2D Batch 3</text>
+
+  <rect x="762" y="646" width="102" height="38" rx="6" fill="#E0E7FF" stroke="#6366F1" stroke-width="1.2" />
+  <text x="813" y="669" text-anchor="middle" class="gantt-block" fill="#3730A3">H2D Batch 4</text>
+
+  <rect x="900" y="646" width="102" height="38" rx="6" fill="#E0E7FF" stroke="#6366F1" stroke-width="1.2" />
+  <text x="951" y="669" text-anchor="middle" class="gantt-block" fill="#3730A3">H2D Batch 5</text>
+
+  <!-- 泳道 3：GPU 计算核心 -->
+  <text x="40" y="720" class="gantt-label" fill="#047857">GPU Compute Stream</text>
+  <text x="40" y="736" class="card-text">前向 / 反向 / 梯度同步</text>
+
+  <rect x="220" y="698" width="226" height="38" rx="6" fill="#F1F5F9" stroke="#CBD5E1" stroke-dasharray="4 3" stroke-width="1.2" />
+  <text x="333" y="721" text-anchor="middle" class="card-text">仅首步冷启动预热等待</text>
+
+  <rect x="450" y="698" width="192" height="38" rx="6" fill="#D1FAE5" stroke="#059669" stroke-width="1.5" />
+  <text x="546" y="721" text-anchor="middle" class="gantt-block" fill="#065F46">计算 Batch 1 (~200ms)</text>
+
+  <rect x="646" y="698" width="192" height="38" rx="6" fill="#D1FAE5" stroke="#059669" stroke-width="1.5" />
+  <text x="742" y="721" text-anchor="middle" class="gantt-block" fill="#065F46">计算 Batch 2 (零空等接续)</text>
+
+  <rect x="842" y="698" width="192" height="38" rx="6" fill="#D1FAE5" stroke="#059669" stroke-width="1.5" />
+  <text x="938" y="721" text-anchor="middle" class="gantt-block" fill="#065F46">计算 Batch 3 (零空等接续)</text>
+
+  <rect x="1038" y="698" width="160" height="38" rx="6" fill="#D1FAE5" stroke="#059669" stroke-width="1.5" />
+  <text x="1118" y="721" text-anchor="middle" class="gantt-block" fill="#065F46">计算 Batch 4 ...</text>
+
+  <!-- 同步事件小指示文字 -->
+  <text x="454" y="694" class="edge-text" fill="#059669">Batch 1 就绪</text>
+  <text x="650" y="694" class="edge-text" fill="#059669">Batch 2 早已到位</text>
+  <text x="846" y="694" class="edge-text" fill="#059669">Batch 3 早已到位</text>
+
+  <!-- 底部总结横幅 -->
+  <rect x="40" y="752" width="1158" height="34" rx="6" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.2" />
+  <text x="619" y="773" text-anchor="middle" class="footer-text">关键条件：只要 (CPU 单步准备 + PCIe 传输耗时) ≤ GPU 单步计算耗时，数据读取与 PCIe 延迟即被计算完全掩盖（GPU 算力利用率接近 100%）</text>
+</svg>
