@@ -1,0 +1,14 @@
+{# 覆盖 sphinx_rtd_theme 顶部面包屑右侧栏：提供交互式全景门户入口与精准的 GitHub 源文件链接 #}
+{% extends "!breadcrumbs.html" %}
+
+{% block breadcrumbs_aside %}
+  <li class="wy-breadcrumbs-aside rtd-header-actions">
+    {# 使用 pathto 确保任意深度的子目录页面都能准确跳回交互式全景门户 #}
+    <a href="{{ pathto('docs/index.html', 1) }}" class="rtd-portal-link" title="打开离线交互式全景门户（含 94 天检索、进度与 16 套 Slides）">交互式门户</a>
+    {%- if pagename and pagename != 'index' and not pagename.startswith('sections/') %}
+      <a href="https://github.com/zixiliuyue/cuda_learning/blob/main/{{ pagename }}{{ page_source_suffix }}" class="fa fa-github" target="_blank" rel="noopener noreferrer"> GitHub 源文件</a>
+    {%- else %}
+      <a href="https://github.com/zixiliuyue/cuda_learning" class="fa fa-github" target="_blank" rel="noopener noreferrer"> GitHub 仓库</a>
+    {%- endif %}
+  </li>
+{% endblock %}

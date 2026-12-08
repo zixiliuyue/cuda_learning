@@ -1,0 +1,5 @@
+# Read the Docs 构建依赖（锁定兼容版本，避免云端镜像升级导致渲染漂移）
+sphinx==7.4.7
+myst-parser==4.0.0
+sphinx-rtd-theme==3.0.2
+sphinxcontrib-mermaid==1.0.0

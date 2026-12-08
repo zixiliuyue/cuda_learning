@@ -4,7 +4,7 @@ window.REPO_CATALOG = {
   "meta": {
     "projectName": "CUDA & AI Infra 工程知识库",
     "repoPath": "cuda_learning",
-    "generatedDate": "2026-12-07",
+    "generatedDate": "2026-12-08",
     "targetHardware": "NVIDIA RTX 5060 Ti 16GB (Blackwell · sm_120)",
     "cudaSupport": "CUDA 12.8 ~ 13.x（已在 CUDA 13.1 + VS 2022 实测）",
     "platforms": "Windows 11 (NMake / CMake) · WSL2 / Linux · macOS (Python)",
@@ -25,8 +25,8 @@ window.REPO_CATALOG = {
     "slidesCount": 16,
     "slidesPages": 59,
     "diagramsCount": 10,
-    "testFiles": 12,
-    "testCases": 42,
+    "testFiles": 13,
+    "testCases": 46,
     "commonKernels": 4,
     "commonHeaders": 4,
     "pitfallCount": 22,
@@ -5561,8 +5561,8 @@ window.REPO_CATALOG = {
     ]
   },
   "tests": {
-    "fileCount": 12,
-    "caseCount": 42,
+    "fileCount": 13,
+    "caseCount": 46,
     "files": [
       {
         "name": "test_build_all.py",
@@ -5618,6 +5618,11 @@ window.REPO_CATALOG = {
         "name": "test_day10_streams.py",
         "path": "tests/test_day10_streams.py",
         "cases": 3
+      },
+      {
+        "name": "test_readthedocs_build.py",
+        "path": "tests/test_readthedocs_build.py",
+        "cases": 4
       },
       {
         "name": "test_visual_assets_links.py",

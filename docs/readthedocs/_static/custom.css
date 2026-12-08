@@ -1,0 +1,76 @@
+/* Read the Docs 站点轻量样式增强：放宽正文阅读区并优化代码块、表格、图注与面包屑操作栏 */
+
+/* 放宽默认 800px 正文宽度，避免 CUDA 表格与代码行频繁折行 */
+.wy-nav-content {
+  max-width: 1120px;
+}
+
+/* 面包屑右侧双入口对齐 */
+.rtd-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.rtd-portal-link {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 3px;
+  background: #0f7654;
+  color: #ffffff !important;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.rtd-portal-link:hover {
+  background: #0b5a40;
+  color: #ffffff !important;
+}
+
+/* 首页看板摘要网格（低压紧凑风，无重阴影大圆角） */
+.rtd-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 16px 0 22px;
+}
+
+.rtd-summary-card {
+  border: 1px solid #d8dee4;
+  border-left: 3px solid #0f7654;
+  border-radius: 4px;
+  padding: 12px 14px;
+  background: #f8fafc;
+}
+
+.rtd-summary-card h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.rtd-summary-card p {
+  margin: 0;
+  font-size: 13px;
+  color: #4b5563;
+  line-height: 1.5;
+}
+
+/* 表格与图片在长文章中的可读性优化 */
+.wy-table-responsive table td,
+.wy-table-responsive table th {
+  white-space: normal;
+}
+
+.rst-content img,
+.rst-content svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Mermaid 图表容器居左留白 */
+.mermaid {
+  margin: 16px 0;
+  overflow-x: auto;
+}

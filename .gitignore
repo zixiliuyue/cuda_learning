@@ -45,6 +45,8 @@ _tmp/
 *.tmp
 *.log
 .gstack/
+# Read the Docs 构建中间产物（由 docs/readthedocs/build_docs.py 动态生成）
+docs/readthedocs/build/
 
 # === 敏感信息过滤（防止密钥/凭证误入仓库）===
 # 环境变量与本地配置（保留 *.example 供参考）
