@@ -1,0 +1,23 @@
+# 将此文件复制到 Windows 用户目录：C:\Users\<你的用户名>\.wslconfig
+# 修改后请在 PowerShell 执行 `wsl --shutdown` 再重新打开 Ubuntu 24.04 生效。
+#
+# 目的：
+# 1. 给 WSL2 留足主机内存与 Swap，避免加载 7B~14B 模型或 FLUX 文本编码器做 CPU Offload 时触发 Linux OOM Killer；
+# 2. 防止 WSL2 无限制吃光 Windows 宿主机内存导致卡顿；
+# 3. 支持本地 Web UI / TensorBoard 端口直接通过 localhost 在 Windows 浏览器访问。
+
+[wsl2]
+# 建议设为 Windows 物理内存的 50%~65%（例如宿主机 32GB 内存可设 20GB；16GB 主机可设 10GB）
+memory=20GB
+
+# 交换空间：加载大模型权重或 Offload 文本编码器时非常关键，建议留足 16GB
+swap=16GB
+
+# 限制 CPU 核数（建议留 2~4 个逻辑核给 Windows 宿主机响应界面）
+processors=12
+
+# 允许 WSL2 内的服务（如 TensorBoard / Gradio）通过 Windows localhost 访问
+localhostForwarding=true
+
+# 开启嵌套虚拟化与标准页回收（Win10 22H2 兼容配置；autoMemoryReclaim 仅 Win11 有效，Win10 不加以免报警告）
+pageReporting=true

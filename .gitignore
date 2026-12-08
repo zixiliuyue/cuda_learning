@@ -48,6 +48,12 @@ _tmp/
 # Read the Docs 构建中间产物（由 docs/readthedocs/build_docs.py 动态生成）
 docs/readthedocs/build/
 
+# WSL2 5060 Ti 周末训练专题的运行产物与数据集缓存
+wsl2_5060ti_labs/*/outputs/
+wsl2_5060ti_labs/*/data/cv_datasets/
+wsl2_5060ti_labs/.venv/
+runs/
+
 # === 敏感信息过滤（防止密钥/凭证误入仓库）===
 # 环境变量与本地配置（保留 *.example 供参考）
 .env

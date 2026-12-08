@@ -1,0 +1,24 @@
+{"instruction": "请解释在 RTX 5060 Ti 16GB 上运行 QLoRA 微调为什么能装下 7B 模型？", "input": "", "output": "因为 QLoRA 用 4-bit NF4 量化冻结约 99% 的基座权重（7B 模型仅占约 4~5GB 显存），训练时仅对少量低秩适配器（LoRA）计算梯度并配合 paged_adamw_8bit 与梯度检查点，因此完整训练峰值通常可压在 10~13GB 以内。"}
+{"instruction": "为什么 Blackwell 架构显卡在 WSL2 下必须使用 CUDA 12.8 或更高版本的 PyTorch？", "input": "", "output": "RTX 50 系列基于 Blackwell 架构，计算能力为 sm_120。低于 CUDA 12.8 的 PyTorch 发行包未内置 sm_120 的机器码（cubin/PTX），运行时会直接抛出 No kernel image is available for execution on the device 异常。"}
+{"instruction": "在 Win10 WSL2 中，为什么不建议把训练数据集放在 /mnt/c 下面？", "input": "", "output": "WSL2 通过 9P 协议访问 /mnt/c 等 Windows NTFS 挂载盘，随机读取大量小文件时的元数据延迟远高于 WSL2 原生 ext4 文件系统。将数据集放到 ~/datasets 等 Linux 原生目录可显著提升 DataLoader 吞吐。"}
+{"instruction": "请用通俗语言说明什么是 CUDA Warp 以及为什么分支发散会影响性能。", "input": "", "output": "NVIDIA GPU 以 32 个线程为一组的 Warp 作为最小调度与执行单元（SIMT）。同一 Warp 内线程执行相同指令；若遇到 if/else 分支导致部分线程走不同路径，硬件只能串行执行各分支并掩码屏蔽非活动线程，造成算力浪费。"}
+{"instruction": "解释 FlashAttention 解决的核心瓶颈是什么。", "input": "", "output": "标准注意力需要把 N×N 的注意力矩阵写回高带宽显存（HBM）再读出做 Softmax，属于典型的访存受限操作。FlashAttention 通过分块（Tiling）与在线 Softmax，在片上 SRAM 中完成全部累加，显著减少 HBM 读写次数并把显存占用降为线性级。"}
+{"instruction": "在 PyTorch 中开启 TF32 对训练有什么影响？", "input": "", "output": "在 Ampere 及更新的 Tensor Core（包括 Blackwell）上，允许 TF32 会在保持 FP32 指数动态范围的同时把尾数截断为 10 位，从而利用 Tensor Core 大幅加速矩阵乘法，通常几乎不损失收敛精度。"}
+{"instruction": "请对比 LoRA 中的秩 r 和缩放系数 lora_alpha 的作用。", "input": "", "output": "秩 r 决定了低秩分解矩阵的瓶颈维度，r 越大可表达的参数空间越多但也越占显存和易过拟合；实际注入残差分支的步长受 lora_alpha / r 比例缩放，常见经验是令 lora_alpha 等于 r 或 2r。"}
+{"instruction": "为什么在 16GB 显存上推荐优先用 BF16 而不是 FP16 做大模型训练？", "input": "", "output": "BF16 与 FP32 拥有相同的 8 位指数位，动态范围一致，极少出现 FP16 常见的梯度溢出（NaN/Inf）问题，因此通常无需维护复杂的动态 GradScaler，训练稳定性更好。"}
+{"instruction": "请说明什么是梯度累积（Gradient Accumulation）以及何时需要调整它。", "input": "", "output": "当单卡显存只够塞下很小的 micro-batch（例如 batch_size=1 或 2）时，通过连续执行 K 次前向和反向传播累加梯度后再更新一次权重，等效于将全局 batch_size 放大 K 倍，用时间换显存。"}
+{"instruction": "在 WSL2 中遇到 Linux OOM Killer 强杀 Python 进程通常是什么原因？", "input": "", "output": "常见原因是加载未分片大模型权重或做 CPU Offload 时占满了 WSL2 默认分配的系统内存与交换空间。可以在 Windows 用户目录的 .wslconfig 中调大 memory 与 swap 上限并重启 WSL2。"}
+{"instruction": "解释 KV Cache 在大模型自回归生成中的意义。", "input": "", "output": "自回归生成第 t 个 token 时，历史 1..t-1 个 token 的 Key 和 Value 向量不会随新 token 变化。将它们缓存到显存中即可避免每步重复投影计算，把单步推理从 O(T^2) 降为 O(T)。"}
+{"instruction": "什么是 PagedAttention，它主要解决什么显存问题？", "input": "", "output": "传统连续 KV Cache 需要按最大序列长度预分配大块连续显存，导致严重的内部与外部碎片。PagedAttention 借鉴操作系统虚拟内存分页思想，把 KV Cache 切成固定大小的物理 Block 按需分配，显著提高显存利用率与并发吞吐。"}
+{"instruction": "请给出在 WSL2 环境下查看真实显存占用与温度的常用命令。", "input": "", "output": "可以使用 watch -n 1 nvidia-smi 实时刷新查看显存占用、GPU 利用率与功耗；若排查特定进程内存峰值，可在 PyTorch 中调用 torch.cuda.max_memory_allocated() 进行精准统计。"}
+{"instruction": "简述 Transformer 中 RMSNorm 相比 LayerNorm 的优势。", "input": "", "output": "RMSNorm 去掉了均值中心化（减均值）与偏置项平移，仅按均方根进行缩放归一化，减少了约一半的归约统计开销，在现代 Llama、Qwen 等大模型中几乎成为标配。"}
+{"instruction": "为什么现代大模型普遍用 SwiGLU 替代传统 ReLU 作为前馈网络激活？", "input": "", "output": "SwiGLU 引入了门控乘法机制（SiLU(xW1) * xW3），能动态筛选特征通道并保持平滑梯度，实验上在相同参数预算下往往带来更低的语言建模困惑度（PPL）。"}
+{"instruction": "说明 RoPE（旋转位置编码）相比绝对位置编码的核心优势。", "input": "", "output": "RoPE 通过对 Query 和 Key 向量施加随位置索引变化的二维复数旋转，使内积天然仅依赖于相对位置偏移 (m - n)，兼具外推潜力和与线性注意力的兼容性。"}
+{"instruction": "当 16GB 显存训 SDXL LoRA 报 OOM 时，最有效的三项降显存手段是什么？", "input": "", "output": "第一，先将数据集图片的潜变量（VAE latent）和 CLIP 文本特征提前缓存到磁盘或内存，训练时卸载文本编码器和 VAE；第二，启用 gradient_checkpointing；第三，使用 8-bit AdamW 优化器并将训练批大小设为 1。"}
+{"instruction": "在图像分类训练中，为什么推荐用 torch.compile 或 AMP 加速？", "input": "", "output": "AMP 自动把卷积和线性层降到 BF16/FP16 以释放 Tensor Core 算力并减半激活显存；torch.compile 则通过算子融合减少 Python 调度和显存读写往返，在中小型视觉网络上加速尤其明显。"}
+{"instruction": "简述目标检测 YOLO 训练中 mosaic 数据增强的作用与收尾策略。", "input": "", "output": "Mosaic 将四张训练图像随机拼接成一张，显著丰富了小目标与复杂背景上下文；但在训练最后若干轮（如 close_mosaic=10）关闭它可以让模型重新适应真实单图分布，提升最终验证 mAP。"}
+{"instruction": "解释 Triton 算子编程相比原生 CUDA C++ 的适用场景。", "input": "", "output": "Triton 以块（Block）为抽象单位，由编译器自动完成共享内存分配、向量化访存与寄存器调度，开发 RMSNorm、Fused MLP 等常规融合算子效率极高；而极致榨取硬件极限的 Warp 特化指令或异步流水线仍需 CUDA C++ / CUTLASS。"}
+{"instruction": "在 QLoRA 训练完成后，为什么有时直接合并 4-bit 权重会丢精度或报错？", "input": "", "output": "PEFT 的 merge_and_unload 是把低秩增量 W_A * W_B 加回线性层权重。若基座保持 4-bit NF4 量化表示，反量化再重量化会引入额外舍入误差且部分版本不支持原地合并。标准做法是以 BF16/FP16 重新加载基座后再合并保存。"}
+{"instruction": "解释为什么 Windows 10 用户在 WSL2 里千万不要执行 apt install nvidia-driver。", "input": "", "output": "WSL2 采用 WDDM/GPU-PV 半虚拟化架构，由 Windows 宿主机显卡驱动通过 libdxcore 与 /usr/lib/wsl/lib 映射到 Linux 子系统。在 WSL2 内部强行安装原生 Linux 驱动会破坏映射链路并导致 CUDA 失效。"}
+{"instruction": "什么是 GQA（Grouped-Query Attention），它解决了什么痛点？", "input": "", "output": "GQA 让多个 Query 头共享一组 Key/Value 头，是 MHA 和 MQA 的折中方案。它在几乎不损失模型表达能力的前提下成倍压缩了推理期 KV Cache 显存占用与带宽消耗。"}
+{"instruction": "周末动手做实验时，如何设计一份可靠的模型训练验收标准？", "input": "", "output": "首先跑通极小样本过拟合或 --smoke-test 闭环确认前反向与保存加载无误；其次记录 loss 下降曲线、显存峰值（确保留有安全余量）；最后在留出验证集或固定 prompt 上对比微调前后的实际输出差异。"}

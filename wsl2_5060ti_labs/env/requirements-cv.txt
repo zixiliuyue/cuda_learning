@@ -1,0 +1,7 @@
+# 方向四：传统深度学习与计算机视觉（ResNet / ViT / YOLO）依赖
+# 注意：torchvision 请与 torch 一起从 cu128 源安装。
+
+timm>=1.0.14
+ultralytics>=8.3.0
+albumentations>=1.4.20
+scikit-learn>=1.5.0

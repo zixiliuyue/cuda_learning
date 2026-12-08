@@ -1,0 +1,12 @@
+{"prompt": "一个 7B 参数的大语言模型若按 4-bit（每参数 0.5 字节）加载权重，理论权重显存约多少 GB？（只填小数，例如 3.5）", "expected": "3.5"}
+{"prompt": "RTX 5060 Ti 采用 128-bit 位宽与 28 Gbps GDDR7 显存颗粒，理论显存带宽是多少 GB/s？（只填整数）", "expected": "448"}
+{"prompt": "一个 0.5B 参数模型采用混合精度（权重大约 2 字节 + 梯度 2 字节 + FP32 优化器主权重及状态 12 字节，合计 16 字节/参数），不含激活值时至少需要多少 GB 显存？（只填整数）", "expected": "8"}
+{"prompt": "某 Transformer 模型 d_model=768、n_head=12，每个注意力头的维度 head_dim 是多少？（只填整数）", "expected": "64"}
+{"prompt": "已知序列长度 T=1024、batch_size=2、gradient_accumulation_steps=4，每更新一次参数共处理多少个 token？（只填整数）", "expected": "8192"}
+{"prompt": "在 CUDA 架构中，一个 Warp 包含多少个并行线程？（只填整数）", "expected": "32"}
+{"prompt": "当 GQA 模型有 16 个 Query 头、4 个 KV 头时，每组 KV 被多少个 Query 头共享？（只填整数）", "expected": "4"}
+{"prompt": "一块 16GB 显存的显卡若桌面显示占用 1.5GB，还剩多少 GB 显存可用于模型训练？（只填小数）", "expected": "14.5"}
+{"prompt": "标准二维分块矩阵乘中，若 TILE_WIDTH=16，一个线程块内的线程总数是多少？（只填整数）", "expected": "256"}
+{"prompt": "RTX 50 系列 Blackwell 架构对应的 CUDA 计算能力代号是什么？（例如 sm_120）", "expected": "sm_120"}
+{"prompt": "若某模型共有 12 层，单卡显存只够同时保留 4 层中间激活，需要开启什么技术以重算换显存？（填 gradient_checkpointing）", "expected": "gradient_checkpointing"}
+{"prompt": "如果数据集放在 Win10 宿主的 /mnt/c 路径下导致 DataLoader 极慢，最根本的原因是跨了什么协议？（填 9P）", "expected": "9P"}

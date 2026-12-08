@@ -148,6 +148,39 @@ QINGTIAN_VIEW_DESC = {
     "Layout.vue": "控制台全局导航骨架与中英文国际化切换",
 }
 
+WSL2_LAB_META = {
+    "01_llm_text_finetune": {
+        "badge": "微调专题 A · 文本",
+        "title": "大模型文本输出微调（SFT / QLoRA / DPO / GRPO / VLM）",
+        "summary": "覆盖 0.5B~1.5B 全量 SFT、7B~14B 4-bit QLoRA、DPO 偏好对齐、GRPO 推理强化、Qwen2.5-VL 图文→文本及 LLaMA-Factory 配置。",
+        "quickCmd": "python wsl2_5060ti_labs/01_llm_text_finetune/train_sft_qlora.py --mode qlora --smoke-test",
+    },
+    "02_image_gen_finetune": {
+        "badge": "微调专题 B · 生图",
+        "title": "大模型图片生成微调（SD1.5 / SDXL / FLUX.1 LoRA）",
+        "summary": "独立生图定制专题：两阶段编码缓存卸载 + 4-bit NF4 FLUX、定时出图预览、同种子 Base vs LoRA 对比网格与 ComfyUI 指南。",
+        "quickCmd": "python wsl2_5060ti_labs/02_image_gen_finetune/train_image_lora.py --mode smoke --sample-every 3",
+    },
+    "03_scratch_nanogpt_cuda": {
+        "badge": "手搓与算子",
+        "title": "从零手搓现代 Mini-GPT 与 Triton 融合算子",
+        "summary": "手写 RoPE + GQA + SwiGLU + KV Cache（smoke/tiny/small/medium 四档），并对比 Triton Fused RMSNorm 与 PyTorch 原生实现。",
+        "quickCmd": "python wsl2_5060ti_labs/03_scratch_nanogpt_cuda/train_scratch.py --preset smoke",
+    },
+    "04_audio_whisper_lora": {
+        "badge": "语音识别与合成",
+        "title": "Whisper 语音识别 + SpeechT5 轻量 TTS 微调",
+        "summary": "补齐语音方向 ASR（Whisper LoRA）与 TTS（SpeechT5 + HiFi-GAN）双链路，另附 CosyVoice / GPT-SoVITS 16GB 中文克隆选型。",
+        "quickCmd": "python wsl2_5060ti_labs/04_audio_whisper_lora/train_tts_speecht5.py --smoke-test",
+    },
+    "05_cv_resnet_vit_yolo": {
+        "badge": "传统 DL 与 CV",
+        "title": "ResNet / ViT 图像分类与 YOLO11 目标检测",
+        "summary": "包含 BF16 AMP + torch.compile 图像分类对比（CIFAR-10/合成纹理）以及 Ultralytics YOLO11 几何框检测闭环。",
+        "quickCmd": "python wsl2_5060ti_labs/05_cv_resnet_vit_yolo/train_yolo_detect.py --smoke-test",
+    },
+}
+
 COMMON_DESC = {
     "cuda_utils.h": "CUDA 错误检查宏 (CUDA_SAFE_CALL / CHECK_KERNEL_ERROR) 与 CUDA 12/13 跨版本设备查询",
     "timer.h": "基于 CUDA Event 的高精度 GPU 计时封装",
@@ -582,6 +615,52 @@ def scan_qingtian() -> dict[str, Any]:
     }
 
 
+def scan_wsl2_labs() -> dict[str, Any]:
+    """扫描 wsl2_5060ti_labs 专题下的五大练手项目、环境脚本与配置模板。"""
+    labs_root = ROOT / "wsl2_5060ti_labs"
+    topics: list[dict[str, Any]] = []
+    if labs_root.is_dir():
+        for subdir in sorted(p for p in labs_root.iterdir() if p.is_dir() and re.match(r"^\d+_", p.name)):
+            meta = WSL2_LAB_META.get(subdir.name, {})
+            scripts = sorted(
+                f.relative_to(subdir).as_posix()
+                for f in subdir.rglob("*.py")
+                if not any(part in EXCLUDED_DIRS for part in f.parts)
+            )
+            configs = sorted(
+                f.relative_to(subdir).as_posix()
+                for f in subdir.rglob("*")
+                if f.is_file()
+                and f.suffix.lower() in (".yaml", ".yml", ".jsonl", ".json", ".txt")
+                and not any(part in EXCLUDED_DIRS for part in f.parts)
+            )
+            topics.append({
+                "id": subdir.name,
+                "dir": f"wsl2_5060ti_labs/{subdir.name}",
+                "badge": meta.get("badge", "实战专题"),
+                "title": meta.get("title", subdir.name),
+                "summary": meta.get("summary", ""),
+                "readme": f"wsl2_5060ti_labs/{subdir.name}/README.md",
+                "scripts": scripts,
+                "configs": configs,
+                "quickCmd": meta.get("quickCmd", ""),
+            })
+    return {
+        "name": "Win10 WSL2 (Ubuntu 24.04) + RTX 5060 Ti 16GB 周末实战专题",
+        "path": "wsl2_5060ti_labs",
+        "readme": "wsl2_5060ti_labs/README.md",
+        "envScript": "wsl2_5060ti_labs/env/setup_wsl2_ubuntu24.sh",
+        "checkScript": "wsl2_5060ti_labs/env/check_5060ti_env.py",
+        "smokeRunner": "wsl2_5060ti_labs/run_all_smoke_tests.py",
+        "commands": [
+            {"label": "Ubuntu 24.04 一键建环境 (cu128+)", "cmd": "bash wsl2_5060ti_labs/env/setup_wsl2_ubuntu24.sh --profile all --hf-mirror https://hf-mirror.com"},
+            {"label": "RTX 5060 Ti 算力与依赖体检", "cmd": "python wsl2_5060ti_labs/env/check_5060ti_env.py --require-gpu"},
+            {"label": "五大专题全量离线冒烟闭环", "cmd": "python wsl2_5060ti_labs/run_all_smoke_tests.py --require-gpu"},
+        ],
+        "topics": topics,
+    }
+
+
 def scan_speed_demon() -> list[dict[str, Any]]:
     projects = []
     for meta in SPEED_DEMON_PROJECTS:
@@ -752,6 +831,7 @@ def build_catalog() -> dict[str, Any]:
     tests = scan_tests()
     common = scan_common()
     qingtian = scan_qingtian()
+    wsl2_labs = scan_wsl2_labs()
     speed_demon = scan_speed_demon()
     pitfalls = parse_pitfalls()
     cheatsheet = parse_cheatsheet()
@@ -805,6 +885,8 @@ def build_catalog() -> dict[str, Any]:
             "pitfallCount": len(pitfalls),
             "qingtianModules": len(qingtian["internals"]),
             "qingtianViews": len(qingtian["views"]),
+            "wsl2LabTopics": len(wsl2_labs["topics"]),
+            "wsl2LabScripts": sum(len(t["scripts"]) for t in wsl2_labs["topics"]),
             "speedDemonRepos": len(speed_demon),
             "speedDemonFiles": sum(p["totalFiles"] for p in speed_demon),
         },
@@ -815,6 +897,7 @@ def build_catalog() -> dict[str, Any]:
         "common": common,
         "tests": tests,
         "qingtian": qingtian,
+        "wsl2Labs": wsl2_labs,
         "speedDemon": speed_demon,
         "pitfalls": pitfalls,
         "cheatsheet": cheatsheet,
@@ -829,6 +912,9 @@ def build_guides_bundle() -> dict[str, dict[str, str]]:
         ROOT / "README.md",
         *sorted((ROOT / "docs" / "guides").glob("*.md"), key=lambda p: p.name.lower()),
         *sorted((ROOT / "docs" / "compliance").glob("*.md"), key=lambda p: p.name.lower()),
+        ROOT / "wsl2_5060ti_labs" / "README.md",
+        *sorted((ROOT / "wsl2_5060ti_labs").glob("*/README.md"), key=lambda p: p.as_posix().lower()),
+        ROOT / "wsl2_5060ti_labs" / "01_llm_text_finetune" / "llamafactory" / "README.md",
     ]
     bundle: dict[str, dict[str, str]] = {}
     for p in targets:

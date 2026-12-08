@@ -15,6 +15,7 @@
 | **2. QingTian 算力调度平台** | `QingTian/` | Go 1.26 + Vue 3 / Arco Design 生产级多 GPU 调度平台：**4 个服务入口**（`apiserver`/`scheduler`/`agent`/`operator`）、**23 个内部模块**、**12 个前端视图**，支持 K8s/Volcano、DAG 工作流、防超卖账本、OIDC SSO 与计量 | [QingTian/README.md](QingTian/README.md) |
 | **3. Speed-Demon 性能三部曲** | `Speed-Demon*` | **CUDA / Python / Go** 三套系统化性能优化指南（共 200+ 文件），覆盖核心原理、Benchmark、反模式警报库、排障决策树与面试真题 | [CUDA](Speed-Demon-Cuda/README.md) · [Python](Speed-Demon-Python/README.md) · [Go](Speed-Demon/README.md) |
 | **4. 工程工具箱与合规基建** | `common/` · `tests/` · `docs/` | 4 个高频 Header-only CUDA 融合算子、38 个 pytest 用例、并发编译验收脚本、`docs/` 收口文档与 GitHub Actions 安全/构建 CI | [docs/index.html](docs/index.html) · [CI 配置](.github/workflows/ci.yml) |
+| **5. WSL2 5060 Ti 周末训练专题** | `wsl2_5060ti_labs/` | 面向 **Win10 + WSL2 Ubuntu 24.04 + RTX 5060 Ti 16GB (`sm_120`)** 的五大实战箱：文本输出微调（Full SFT/QLoRA/DPO/VLM）、图片生成微调（SDXL/FLUX LoRA）、Mini-GPT+Triton 从零训练、Whisper 语音、ResNet/ViT/YOLO | [专题总览与环境指南](wsl2_5060ti_labs/README.md) |
 
 ---
 
@@ -30,6 +31,7 @@ cuda_learning/
 │   └── compliance/                    # 依赖清单（DEPENDENCIES.md）与开源合规报告（COMPLIANCE_REPORT.md）
 ├── common/                            # 公共头文件（cuda_utils/timer/math/platform）+ 4 个融合 Kernel
 ├── day01_hello_cuda/ ... day94_paged_attention_cuda/   # 94 个独立可运行每日项目（全配 NMake/CMake）
+├── wsl2_5060ti_labs/                  # Win10 WSL2 Ubuntu 24.04 + RTX 5060 Ti 16GB 周末训练实战专题（双微调+从零/语音/CV 共5个子专题）
 ├── QingTian/                          # 擎天 GPU 算力调度平台（Go 后端 + Agent + Operator + Vue3 前端）
 ├── Speed-Demon-Cuda/                  # CUDA 性能优化专题手册
 ├── Speed-Demon-Python/                # Python 性能优化实战指南

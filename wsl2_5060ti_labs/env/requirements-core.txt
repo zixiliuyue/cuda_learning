@@ -1,0 +1,13 @@
+# 核心底座依赖（不包含 torch/torchvision/torchaudio，需先用 CUDA 12.8+ index 安装 PyTorch）
+# RTX 5060 Ti 16GB (sm_120) 安装 PyTorch 命令：
+#   pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
+
+numpy>=1.26.0
+tqdm>=4.66.0
+psutil>=5.9.0
+matplotlib>=3.8.0
+Pillow>=10.3.0
+tiktoken>=0.7.0
+pytest>=8.0.0
+# Triton 在 Linux / WSL2 下支持原生算子编译与 Unsloth/torch.compile 加速
+triton>=3.2.0; platform_system == "Linux"

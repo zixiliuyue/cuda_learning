@@ -1,0 +1,12 @@
+# 方向一：大模型 QLoRA / DPO 微调依赖（WSL2 Ubuntu 24.04 + CUDA 12.8+）
+# 说明：bitsandbytes >= 0.45.0 与 trl >= 0.15.0 已较好适配现代 PyTorch / Blackwell。
+
+transformers>=4.49.0
+datasets>=3.2.0
+accelerate>=1.3.0
+peft>=0.14.0
+trl>=0.15.0
+bitsandbytes>=0.45.0
+huggingface_hub>=0.28.0
+sentencepiece>=0.2.0
+protobuf>=4.25.0

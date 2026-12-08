@@ -78,6 +78,7 @@
   const VIEW_COORDS = {
     overview: 'SEC 01 // PANORAMA OVERVIEW',
     curriculum: 'SEC 02 // CUDA & AI INFRA 94 DAYS',
+    labs: 'SEC 02B // WSL2 RTX 5060 TI LABS',
     gallery: 'SEC 03 // VISUAL SLIDES & DIAGRAMS',
     qingtian: 'SEC 04 // QINGTIAN GPU PLATFORM',
     speeddemon: 'SEC 05 // SPEED-DEMON TRILOGY',
@@ -303,6 +304,15 @@
           <div class="pillar-cta">打开工程工具箱 →</div>
         </div>
       </section>
+      ${DATA.wsl2Labs && DATA.wsl2Labs.topics ? `
+        <div class="part-banner" style="margin-top:14px;cursor:pointer;" data-goto="labs">
+          <div>
+            <h3>Win10 WSL2 (Ubuntu 24.04) + RTX 5060 Ti 16GB 周末实战专题 <span class="mono" style="color:var(--accent);font-size:0.84rem;">${DATA.wsl2Labs.topics.length} TOPICS · ${s.wsl2LabScripts || 0} SCRIPTS</span></h3>
+            <p>双微调独立成章（文本 Full SFT/QLoRA/DPO/GRPO/VLM + 生图 SD1.5/SDXL/FLUX LoRA），含 Mini-GPT+Triton、Whisper+SpeechT5 语音与 ResNet/ViT/YOLO。</p>
+          </div>
+          <span class="tag-chip">进入 5060 Ti 实战 →</span>
+        </div>
+      ` : ''}
 
       <div class="section-bar">
         <div>
@@ -497,6 +507,58 @@
         </div>
       </div>
       <div id="curriculumList">${bodyHtml}</div>
+    `;
+  }
+
+  /* ---------- View 2B: WSL2 RTX 5060 Ti Weekend Labs ---------- */
+  function renderWsl2Labs() {
+    const labs = DATA.wsl2Labs;
+    if (!labs || !labs.topics) {
+      return '<div class="empty-state"><h3>未扫描到 wsl2_5060ti_labs 元数据</h3><p>请运行 <code>python scripts/sync_docs_catalog.py</code> 同步。</p></div>';
+    }
+    return `
+      <section class="panel hero-panel">
+        <div>
+          <div class="hero-eyebrow">WIN10 WSL2 UBUNTU 24.04 · BLACKWELL sm_120 · 16GB VRAM</div>
+          <h1>${esc(labs.name)}</h1>
+          <p class="hero-desc">所有项目均按 16GB 显存安全线调优，同时提供 <strong>30 秒离线 --smoke-test 闭环</strong>与真实权重/数据集实战命令，适合周末系统练手。</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+            <button class="btn btn-primary" type="button" data-open-guide="${esc(labs.readme)}">阅读完整搭建与练手手册 →</button>
+            <button class="btn" type="button" data-open-guide="wsl2_5060ti_labs/01_llm_text_finetune/llamafactory/README.md">LLaMA-Factory 配置指南</button>
+          </div>
+        </div>
+        <div class="panel" style="display:flex;flex-direction:column;gap:9px;margin:0;min-width:0;">
+          <div class="drawer-sec-title">WSL2 环境构建与一键验收</div>
+          ${(labs.commands || []).map((c) => renderCmdItem(c.label, c.cmd)).join('')}
+        </div>
+      </section>
+
+      <div class="section-bar">
+        <div>
+          <h2><span class="sec-tag">5 LABS</span> 五大周末练手专题（文本与生图双微调独立）</h2>
+          <p class="section-sub">点击“阅读指南”在门户内离线查看显存档位表与详细命令，或一键复制冒烟命令行。</p>
+        </div>
+      </div>
+      <section class="module-grid" style="grid-template-columns:repeat(auto-fill,minmax(420px,1fr));">
+        ${labs.topics.map((tp) => `
+          <article class="mod-card" style="display:flex;flex-direction:column;gap:10px;min-width:0;">
+            <div class="mod-head">
+              <span class="tag-chip">${esc(tp.badge)}</span>
+              <span class="mono" style="font-size:0.74rem;color:var(--muted);">${tp.scripts.length} 脚本 · ${tp.configs.length} 配置/数据</span>
+            </div>
+            <div style="font-weight:700;font-size:0.98rem;color:var(--ink);">${esc(tp.title)}</div>
+            <div class="mod-desc">${esc(tp.summary)}</div>
+            <div class="file-chip-list">
+              ${tp.scripts.concat(tp.configs).slice(0, 8).map((f) => `<a class="file-chip" href="../${esc(tp.dir)}/${esc(f)}" target="_blank">${esc(f.split('/').pop())}</a>`).join('')}
+            </div>
+            ${tp.quickCmd ? renderCmdItem('离线冒烟闭环命令', tp.quickCmd) : ''}
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto;padding-top:4px;">
+              <span class="mod-path" style="margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(tp.dir)}">${esc(tp.dir)}</span>
+              <button class="btn" style="flex-shrink:0;white-space:nowrap;" type="button" data-open-guide="${esc(tp.readme)}">阅读指南 →</button>
+            </div>
+          </article>
+        `).join('')}
+      </section>
     `;
   }
 
@@ -1360,6 +1422,17 @@
         action: () => { setView('guide', { guidePath: g.path }); },
       });
     });
+    if (DATA.wsl2Labs && DATA.wsl2Labs.topics) {
+      DATA.wsl2Labs.topics.forEach((tp) => {
+        idx.push({
+          type: 'WSL2-LAB',
+          title: `${tp.badge} · ${tp.title}`,
+          sub: `${tp.dir} — ${tp.summary}`,
+          search: `wsl2 5060ti ${tp.id} ${tp.badge} ${tp.title} ${tp.summary} ${tp.scripts.join(' ')} ${tp.configs.join(' ')}`.toLowerCase(),
+          action: () => { setView('labs'); },
+        });
+      });
+    }
     return idx;
   })();
 
@@ -1416,6 +1489,7 @@
     const host = document.getElementById('viewContainer');
     if (state.view === 'overview') host.innerHTML = renderOverview();
     else if (state.view === 'curriculum') host.innerHTML = renderCurriculum();
+    else if (state.view === 'labs') host.innerHTML = renderWsl2Labs();
     else if (state.view === 'gallery') host.innerHTML = renderGallery();
     else if (state.view === 'qingtian') host.innerHTML = renderQingTian();
     else if (state.view === 'speeddemon') host.innerHTML = renderSpeedDemon();
@@ -1686,6 +1760,8 @@
 
   /* ---------- Bootstrap ---------- */
   document.getElementById('navDaysBadge').textContent = DATA.stats.totalDays;
+  const navLabsBadge = document.getElementById('navLabsBadge');
+  if (navLabsBadge) navLabsBadge.textContent = (DATA.wsl2Labs && DATA.wsl2Labs.topics) ? DATA.wsl2Labs.topics.length : 5;
   document.getElementById('navGalleryBadge').textContent = (DATA.stats.slidesCount || 0) + (DATA.stats.diagramsCount || 0);
   document.getElementById('navQtBadge').textContent = DATA.stats.qingtianModules;
   document.getElementById('navToolkitBadge').textContent = DATA.stats.pitfallCount;

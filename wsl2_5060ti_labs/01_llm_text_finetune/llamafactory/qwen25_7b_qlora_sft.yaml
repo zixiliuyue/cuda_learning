@@ -1,0 +1,45 @@
+# LLaMA-Factory 4-bit QLoRA 指令微调配置（适配 RTX 5060 Ti 16GB）
+# 用法（在 wsl2_5060ti_labs/01_llm_text_finetune/llamafactory/ 目录下执行）：
+#   llamafactory-cli train qwen25_7b_qlora_sft.yaml
+
+### model
+model_name_or_path: Qwen/Qwen2.5-7B-Instruct
+quantization_bit: 4
+quantization_method: bnb
+trust_remote_code: true
+
+### method
+stage: sft
+do_train: true
+finetuning_type: lora
+lora_rank: 16
+lora_alpha: 32
+lora_dropout: 0.05
+lora_target: all
+
+### dataset
+dataset_dir: .
+dataset: cuda_sft_zh
+template: qwen
+cutoff_len: 1024
+overwrite_cache: true
+preprocessing_num_workers: 4
+
+### output
+output_dir: ../outputs/lf_qwen25_7b_sft
+logging_steps: 5
+save_steps: 50
+plot_loss: true
+overwrite_output_dir: true
+
+### train (16GB 显存安全线)
+per_device_train_batch_size: 2
+gradient_accumulation_steps: 4
+learning_rate: 2.0e-4
+num_train_epochs: 3.0
+lr_scheduler_type: cosine
+warmup_ratio: 0.05
+bf16: true
+gradient_checkpointing: true
+optim: paged_adamw_8bit
+ddp_timeout: 180000000

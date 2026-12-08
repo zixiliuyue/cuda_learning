@@ -25,13 +25,15 @@ window.REPO_CATALOG = {
     "slidesCount": 16,
     "slidesPages": 59,
     "diagramsCount": 10,
-    "testFiles": 13,
-    "testCases": 46,
+    "testFiles": 14,
+    "testCases": 61,
     "commonKernels": 4,
     "commonHeaders": 4,
     "pitfallCount": 22,
     "qingtianModules": 23,
     "qingtianViews": 12,
+    "wsl2LabTopics": 5,
+    "wsl2LabScripts": 15,
     "speedDemonRepos": 3,
     "speedDemonFiles": 211
   },
@@ -5561,8 +5563,8 @@ window.REPO_CATALOG = {
     ]
   },
   "tests": {
-    "fileCount": 13,
-    "caseCount": 46,
+    "fileCount": 14,
+    "caseCount": 61,
     "files": [
       {
         "name": "test_build_all.py",
@@ -5628,6 +5630,11 @@ window.REPO_CATALOG = {
         "name": "test_visual_assets_links.py",
         "path": "tests/test_visual_assets_links.py",
         "cases": 4
+      },
+      {
+        "name": "test_wsl2_5060ti_labs.py",
+        "path": "tests/test_wsl2_5060ti_labs.py",
+        "cases": 15
       }
     ]
   },
@@ -5932,6 +5939,114 @@ window.REPO_CATALOG = {
       {
         "label": "全量密钥安全扫描",
         "cmd": "bash QingTian/scripts/check-secrets.sh --all"
+      }
+    ]
+  },
+  "wsl2Labs": {
+    "name": "Win10 WSL2 (Ubuntu 24.04) + RTX 5060 Ti 16GB 周末实战专题",
+    "path": "wsl2_5060ti_labs",
+    "readme": "wsl2_5060ti_labs/README.md",
+    "envScript": "wsl2_5060ti_labs/env/setup_wsl2_ubuntu24.sh",
+    "checkScript": "wsl2_5060ti_labs/env/check_5060ti_env.py",
+    "smokeRunner": "wsl2_5060ti_labs/run_all_smoke_tests.py",
+    "commands": [
+      {
+        "label": "Ubuntu 24.04 一键建环境 (cu128+)",
+        "cmd": "bash wsl2_5060ti_labs/env/setup_wsl2_ubuntu24.sh --profile all --hf-mirror https://hf-mirror.com"
+      },
+      {
+        "label": "RTX 5060 Ti 算力与依赖体检",
+        "cmd": "python wsl2_5060ti_labs/env/check_5060ti_env.py --require-gpu"
+      },
+      {
+        "label": "五大专题全量离线冒烟闭环",
+        "cmd": "python wsl2_5060ti_labs/run_all_smoke_tests.py --require-gpu"
+      }
+    ],
+    "topics": [
+      {
+        "id": "01_llm_text_finetune",
+        "dir": "wsl2_5060ti_labs/01_llm_text_finetune",
+        "badge": "微调专题 A · 文本",
+        "title": "大模型文本输出微调（SFT / QLoRA / DPO / GRPO / VLM）",
+        "summary": "覆盖 0.5B~1.5B 全量 SFT、7B~14B 4-bit QLoRA、DPO 偏好对齐、GRPO 推理强化、Qwen2.5-VL 图文→文本及 LLaMA-Factory 配置。",
+        "readme": "wsl2_5060ti_labs/01_llm_text_finetune/README.md",
+        "scripts": [
+          "eval_and_merge.py",
+          "llm_finetune_common.py",
+          "train_dpo.py",
+          "train_grpo.py",
+          "train_sft_qlora.py",
+          "train_vlm_text_qlora.py"
+        ],
+        "configs": [
+          "data/sample_alpaca_zh.jsonl",
+          "data/sample_dpo_zh.jsonl",
+          "data/sample_grpo_zh.jsonl",
+          "llamafactory/dataset_info.json",
+          "llamafactory/qwen25_7b_qlora_dpo.yaml",
+          "llamafactory/qwen25_7b_qlora_sft.yaml"
+        ],
+        "quickCmd": "python wsl2_5060ti_labs/01_llm_text_finetune/train_sft_qlora.py --mode qlora --smoke-test"
+      },
+      {
+        "id": "02_image_gen_finetune",
+        "dir": "wsl2_5060ti_labs/02_image_gen_finetune",
+        "badge": "微调专题 B · 生图",
+        "title": "大模型图片生成微调（SD1.5 / SDXL / FLUX.1 LoRA）",
+        "summary": "独立生图定制专题：两阶段编码缓存卸载 + 4-bit NF4 FLUX、定时出图预览、同种子 Base vs LoRA 对比网格与 ComfyUI 指南。",
+        "readme": "wsl2_5060ti_labs/02_image_gen_finetune/README.md",
+        "scripts": [
+          "infer_compare_grid.py",
+          "train_image_lora.py"
+        ],
+        "configs": [],
+        "quickCmd": "python wsl2_5060ti_labs/02_image_gen_finetune/train_image_lora.py --mode smoke --sample-every 3"
+      },
+      {
+        "id": "03_scratch_nanogpt_cuda",
+        "dir": "wsl2_5060ti_labs/03_scratch_nanogpt_cuda",
+        "badge": "手搓与算子",
+        "title": "从零手搓现代 Mini-GPT 与 Triton 融合算子",
+        "summary": "手写 RoPE + GQA + SwiGLU + KV Cache（smoke/tiny/small/medium 四档），并对比 Triton Fused RMSNorm 与 PyTorch 原生实现。",
+        "readme": "wsl2_5060ti_labs/03_scratch_nanogpt_cuda/README.md",
+        "scripts": [
+          "model_gpt.py",
+          "train_scratch.py",
+          "triton_fused_ops.py"
+        ],
+        "configs": [
+          "data/sample_corpus.txt"
+        ],
+        "quickCmd": "python wsl2_5060ti_labs/03_scratch_nanogpt_cuda/train_scratch.py --preset smoke"
+      },
+      {
+        "id": "04_audio_whisper_lora",
+        "dir": "wsl2_5060ti_labs/04_audio_whisper_lora",
+        "badge": "语音识别与合成",
+        "title": "Whisper 语音识别 + SpeechT5 轻量 TTS 微调",
+        "summary": "补齐语音方向 ASR（Whisper LoRA）与 TTS（SpeechT5 + HiFi-GAN）双链路，另附 CosyVoice / GPT-SoVITS 16GB 中文克隆选型。",
+        "readme": "wsl2_5060ti_labs/04_audio_whisper_lora/README.md",
+        "scripts": [
+          "train_tts_speecht5.py",
+          "train_whisper_lora.py"
+        ],
+        "configs": [],
+        "quickCmd": "python wsl2_5060ti_labs/04_audio_whisper_lora/train_tts_speecht5.py --smoke-test"
+      },
+      {
+        "id": "05_cv_resnet_vit_yolo",
+        "dir": "wsl2_5060ti_labs/05_cv_resnet_vit_yolo",
+        "badge": "传统 DL 与 CV",
+        "title": "ResNet / ViT 图像分类与 YOLO11 目标检测",
+        "summary": "包含 BF16 AMP + torch.compile 图像分类对比（CIFAR-10/合成纹理）以及 Ultralytics YOLO11 几何框检测闭环。",
+        "readme": "wsl2_5060ti_labs/05_cv_resnet_vit_yolo/README.md",
+        "scripts": [
+          "train_cls_resnet_vit.py",
+          "train_yolo_detect.py"
+        ],
+        "configs": [],
+        "quickCmd": "python wsl2_5060ti_labs/05_cv_resnet_vit_yolo/train_yolo_detect.py --smoke-test"
       }
     ]
   },

@@ -1013,7 +1013,14 @@ kbd {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  overflow-x: auto;
+  min-width: 0;
+}
+.cmd-box code {
+  min-width: 0;
+  flex: 1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
 }
 .cmd-label {
   font-size: 0.74rem;
