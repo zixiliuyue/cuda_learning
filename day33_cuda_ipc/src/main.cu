@@ -129,8 +129,8 @@ static int run_consumer(const char* memory_arg, const char* event_arg)
     float* data = nullptr;
     CUDA_SAFE_CALL(cudaIpcOpenMemHandle((void**)&data, memory_handle, cudaIpcMemLazyEnablePeerAccess));
     consumer_kernel<<<(ARRAY_SIZE + BLOCK_SIZE - 1) / BLOCK_SIZE, BLOCK_SIZE>>>(data, ARRAY_SIZE);
+    // CHECK_KERNEL_ERROR() 内部已调用 cudaDeviceSynchronize()，可确保消费者写入完成再关闭句柄，无需重复同步
     CHECK_KERNEL_ERROR();
-    CUDA_SAFE_CALL(cudaDeviceSynchronize());
     CUDA_SAFE_CALL(cudaIpcCloseMemHandle(data));
     CUDA_SAFE_CALL(cudaEventDestroy(event));
     return 0;

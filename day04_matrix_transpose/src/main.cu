@@ -279,8 +279,8 @@ int main(void)
     // 先运行调试版本（只打印少量信息）
     printf("\n[主机] 运行调试版本 Kernel（观察线程行为）...\n");
     matrix_transpose_kernel_debug<<<grid_dim, block_dim>>>(d_in, d_out, MATRIX_COLS, MATRIX_ROWS);
+    // CHECK_KERNEL_ERROR() 内部已调用 cudaDeviceSynchronize()，可确保 printf 刷盘并捕获异步错误，无需重复同步
     CHECK_KERNEL_ERROR();
-    CUDA_SAFE_CALL(cudaDeviceSynchronize());
     printf("[主机] 调试 Kernel 完成。\n");
 
     // 再运行正式版本（计时）

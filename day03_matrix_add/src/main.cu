@@ -329,11 +329,8 @@ int main(void)
     matrix_add_kernel_unified<<<grid_dim, block_dim>>>(u_a, u_b, u_c, MATRIX_COLS, MATRIX_ROWS);
 
     gpu_timer_stop(&timer_unified);
+    // CHECK_KERNEL_ERROR() 内部已调用 cudaDeviceSynchronize()，可确保统一内存写入完成并捕获异步错误，无需再次同步
     CHECK_KERNEL_ERROR();
-
-    // 同步设备，确保 GPU 完成写入
-    // 在读取统一内存前需要同步，否则可能读到旧数据
-    CUDA_SAFE_CALL(cudaDeviceSynchronize());
 
     gpu_timer_print(&timer_unified, "Kernel + 自动数据迁移 ");
 
