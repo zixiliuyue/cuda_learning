@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <cuda_runtime.h>
+#include "timer.h"
 
 /* ------------------------------------------------------------------ *
  * 尝试包含 NCCL 头文件。__has_include 是 C++17 / 现代编译器特性，
@@ -208,19 +209,16 @@ static int run_nccl_demo(int num_gpus)
     /* --------------------------------------------------------------
      * 对比：逐 GPU 拷回 CPU + CPU 求和（朴素做法）
      * -------------------------------------------------------------- */
-    cudaEvent_t cstart, cstop;
-    CUDA_CHECK(cudaSetDevice(0));
-    CUDA_CHECK(cudaEventCreate(&cstart));
-    CUDA_CHECK(cudaEventCreate(&cstop));
-    CUDA_CHECK(cudaEventRecord(cstart, 0));
-
     float* cpu_sum = (float*)malloc(sizeof(float) * N_ELEMENTS);
+    CpuTimer timer_cpu;
+    cpu_timer_init(&timer_cpu);
+    cpu_timer_start(&timer_cpu);
+
     cpu_allreduce_reference(h_in, num_gpus, N_ELEMENTS, cpu_sum);
 
-    CUDA_CHECK(cudaEventRecord(cstop, 0));
-    CUDA_CHECK(cudaEventSynchronize(cstop));
-    float cpu_ms = 0.0f;
-    CUDA_CHECK(cudaEventElapsedTime(&cpu_ms, cstart, cstop));
+    cpu_timer_stop(&timer_cpu);
+    double cpu_ms = cpu_timer_get_elapsed_ms(&timer_cpu);
+    cpu_timer_destroy(&timer_cpu);
 
     /* --------------------------------------------------------------
      * 性能总结表格

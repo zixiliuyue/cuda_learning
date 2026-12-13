@@ -107,12 +107,12 @@ int main(void)
 
     // CPU Scan
     printf("\n[主机] CPU 串行 Scan ...\n");
-    GpuTimer timer_cpu;
-    gpu_timer_init(&timer_cpu);
-    gpu_timer_start(&timer_cpu);
+    CpuTimer timer_cpu;
+    cpu_timer_init(&timer_cpu);
+    cpu_timer_start(&timer_cpu);
     scan_cpu(h_in, h_out_cpu, n);
-    gpu_timer_stop(&timer_cpu);
-    gpu_timer_print(&timer_cpu, "CPU 串行 Scan");
+    cpu_timer_stop(&timer_cpu);
+    cpu_timer_print(&timer_cpu, "CPU 串行 Scan");
 
     // 验证
     int correct = 1;
@@ -139,7 +139,7 @@ int main(void)
     cudaFree(d_data);
     free(h_in); free(h_out_gpu); free(h_out_cpu);
     gpu_timer_destroy(&timer_gpu);
-    gpu_timer_destroy(&timer_cpu);
+    cpu_timer_destroy(&timer_cpu);
 
     printf("[主机] 程序正常退出。\n\n");
     return correct ? 0 : 1;

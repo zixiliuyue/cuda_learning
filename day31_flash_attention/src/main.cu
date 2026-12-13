@@ -579,12 +579,12 @@ int main(void)
      *  CPU 参考计算
      * -------------------------------------------------------- */
     printf("\n[主机] CPU 参考计算（O(N^2)，可能需要几秒）...\n");
-    GpuTimer timer_cpu;
-    gpu_timer_init(&timer_cpu);
-    gpu_timer_start(&timer_cpu);
+    CpuTimer timer_cpu;
+    cpu_timer_init(&timer_cpu);
+    cpu_timer_start(&timer_cpu);
     attention_cpu(h_q, h_k, h_v, h_o_ref, n, d);
-    gpu_timer_stop(&timer_cpu);
-    gpu_timer_print(&timer_cpu, "CPU 注意力 ");
+    cpu_timer_stop(&timer_cpu);
+    cpu_timer_print(&timer_cpu, "CPU 注意力 ");
 
     /* --------------------------------------------------------
      *  GPU 标准注意力
@@ -631,7 +631,7 @@ int main(void)
     /* --------------------------------------------------------
      *  性能总结
      * -------------------------------------------------------- */
-    double cpu_ms = gpu_timer_get_elapsed_ms(&timer_cpu);
+    double cpu_ms = cpu_timer_get_elapsed_ms(&timer_cpu);
     double std_ms = gpu_timer_get_elapsed_ms(&timer_std);
     double flash_ms = gpu_timer_get_elapsed_ms(&timer_flash);
     double flash4_ms = gpu_timer_get_elapsed_ms(&timer_flash4);
@@ -672,7 +672,7 @@ int main(void)
     CUDA_SAFE_CALL(cudaFree(d_o));
     free(h_q); free(h_k); free(h_v);
     free(h_o_std); free(h_o_flash); free(h_o_flash4); free(h_o_ref);
-    gpu_timer_destroy(&timer_cpu);
+    cpu_timer_destroy(&timer_cpu);
     gpu_timer_destroy(&timer_std);
     gpu_timer_destroy(&timer_flash);
     gpu_timer_destroy(&timer_flash4);

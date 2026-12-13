@@ -1,15 +1,16 @@
 ﻿/******************************************************************************
  * @file    timer.h
- * @brief   CUDA GPU 事件计时器
- * @details 提供基于 CUDA Event 的高精度计时功能，用于测量 Kernel 执行时间
- *          和设备内存传输时间。计时精度可达微秒级别。
+ * @brief   CUDA GPU 事件计时器与主机 CPU 高精度计时器
+ * @details 提供两套互补的计时封装：
+ *          1. GpuTimer：基于 CUDA Event，用于测量 GPU Kernel 执行时间
+ *             和设备内存传输时间（自动处理 GPU 异步流，不受 CPU 调度干扰）。
+ *          2. CpuTimer：基于单调挂钟时钟（C++ 下为 std::chrono::steady_clock，
+ *             纯 C 下为 clock_gettime/timespec_get/clock 兜底），用于测量主机端
+ *             CPU 参考计算耗时，不依赖 CUDA 设备、不引入驱动同步开销，也不会被
+ *             GPU 异步流排队状态干扰。
  *
- *          使用 CUDA Event 计时的优势：
- *          1. 自动处理 GPU 异步执行，确保计时的准确性
- *          2. 不受 CPU 调度影响，只测量 GPU 实际工作时间
- *          3. 精度高于 CPU 计时器（如 std::chrono）
- *
- * @note    此计时器要求系统中至少有一个可用的 CUDA 设备
+ * @note    GpuTimer 要求系统中至少有一个可用的 CUDA 设备；
+ *          CpuTimer 仅使用主机端时钟，可在无 GPU 环境下独立使用。
  * @author  CUDA 30天学习项目
  * @date    2026-07-18
  ******************************************************************************/
@@ -17,11 +18,15 @@
 #ifndef TIMER_H
 #define TIMER_H
 
+#include <stdio.h>
 #include <cuda_runtime.h>
 #include "cuda_utils.h"
 
 #ifdef __cplusplus
+#include <chrono>
 extern "C" {
+#else
+#include <time.h>
 #endif
 
 /**
@@ -161,6 +166,133 @@ static inline double gpu_timer_get_elapsed_sec(GpuTimer* timer)
 static inline void gpu_timer_print(GpuTimer* timer, const char* operation)
 {
     double ms = gpu_timer_get_elapsed_ms(timer);
+    printf("[计时] %-30s : %10.4f ms  (%10.6f s)\n", operation, ms, ms / 1000.0);
+}
+
+/* ============================================================================
+ *  CpuTimer：主机端单调时钟计时器（用于 CPU 计算与主机参考实现）
+ * ============================================================================ */
+
+/**
+ * @struct CpuTimer
+ * @brief  CPU 计时器结构体
+ *
+ * @field  start_ns    开始时刻的单调时钟时间戳（纳秒）
+ * @field  stop_ns     结束时刻的单调时钟时间戳（纳秒）
+ * @field  is_running  计时器状态：0=停止, 1=运行中
+ */
+typedef struct {
+    long long start_ns;   /**< 开始时刻的单调时钟时间戳（纳秒） */
+    long long stop_ns;    /**< 结束时刻的单调时钟时间戳（纳秒） */
+    int is_running;       /**< 计时器状态：0=停止, 1=运行中 */
+} CpuTimer;
+
+/**
+ * @brief  获取主机端单调时钟当前时间戳（纳秒）
+ * @return long long  单调递增纳秒时间戳
+ */
+static inline long long _cpu_timer_now_ns(void)
+{
+#ifdef __cplusplus
+    std::chrono::steady_clock::duration elapsed =
+        std::chrono::steady_clock::now().time_since_epoch();
+    return (long long)std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count();
+#elif defined(__unix__) || defined(__APPLE__)
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000000000LL + (long long)ts.tv_nsec;
+#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+    struct timespec ts;
+    if (timespec_get(&ts, TIME_UTC) == TIME_UTC) {
+        return (long long)ts.tv_sec * 1000000000LL + (long long)ts.tv_nsec;
+    }
+    return 0LL;
+#else
+    return (long long)((double)clock() * 1e9 / (double)CLOCKS_PER_SEC);
+#endif
+}
+
+/**
+ * @brief  初始化 CPU 计时器
+ * @param  timer  指向 CpuTimer 结构体的指针
+ */
+static inline void cpu_timer_init(CpuTimer* timer)
+{
+    if (timer == NULL) return;
+    timer->start_ns = 0LL;
+    timer->stop_ns = 0LL;
+    timer->is_running = 0;
+}
+
+/**
+ * @brief  销毁 CPU 计时器并重置状态
+ * @param  timer  指向 CpuTimer 结构体的指针
+ *
+ * @note   CpuTimer 不持有 CUDA 或系统句柄，此函数仅重置字段以保持与
+ *         GpuTimer 一致的生命周期写法。
+ */
+static inline void cpu_timer_destroy(CpuTimer* timer)
+{
+    if (timer == NULL) return;
+    timer->start_ns = 0LL;
+    timer->stop_ns = 0LL;
+    timer->is_running = 0;
+}
+
+/**
+ * @brief  开始 CPU 计时
+ * @param  timer  指向 CpuTimer 结构体的指针
+ */
+static inline void cpu_timer_start(CpuTimer* timer)
+{
+    if (timer == NULL) return;
+    timer->is_running = 1;
+    timer->stop_ns = 0LL;
+    timer->start_ns = _cpu_timer_now_ns();
+}
+
+/**
+ * @brief  停止 CPU 计时
+ * @param  timer  指向 CpuTimer 结构体的指针
+ */
+static inline void cpu_timer_stop(CpuTimer* timer)
+{
+    if (timer == NULL || !timer->is_running) return;
+    timer->stop_ns = _cpu_timer_now_ns();
+    timer->is_running = 0;
+}
+
+/**
+ * @brief  获取 CPU 计时结果（毫秒）
+ * @param  timer  指向 CpuTimer 结构体的指针
+ * @return double  经过的时间，单位为毫秒（ms）
+ */
+static inline double cpu_timer_get_elapsed_ms(const CpuTimer* timer)
+{
+    if (timer == NULL) return 0.0;
+    long long end_ns = timer->is_running ? _cpu_timer_now_ns() : timer->stop_ns;
+    if (end_ns <= timer->start_ns) return 0.0;
+    return (double)(end_ns - timer->start_ns) / 1e6;
+}
+
+/**
+ * @brief  获取 CPU 计时结果（秒）
+ * @param  timer  指向 CpuTimer 结构体的指针
+ * @return double  经过的时间，单位为秒（s）
+ */
+static inline double cpu_timer_get_elapsed_sec(const CpuTimer* timer)
+{
+    return cpu_timer_get_elapsed_ms(timer) / 1000.0;
+}
+
+/**
+ * @brief  打印 CPU 计时结果（与 gpu_timer_print 格式一致）
+ * @param  timer      指向 CpuTimer 结构体的指针
+ * @param  operation  操作描述字符串（如 "CPU 转置 "）
+ */
+static inline void cpu_timer_print(const CpuTimer* timer, const char* operation)
+{
+    double ms = cpu_timer_get_elapsed_ms(timer);
     printf("[计时] %-30s : %10.4f ms  (%10.6f s)\n", operation, ms, ms / 1000.0);
 }
 

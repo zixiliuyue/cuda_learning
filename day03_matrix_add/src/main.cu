@@ -282,12 +282,12 @@ int main(void)
 
     // CPU 验证
     printf("\n[主机] CPU 参考计算 ...\n");
-    GpuTimer timer_cpu;
-    gpu_timer_init(&timer_cpu);
-    gpu_timer_start(&timer_cpu);
+    CpuTimer timer_cpu;
+    cpu_timer_init(&timer_cpu);
+    cpu_timer_start(&timer_cpu);
     matrix_add_cpu(h_a, h_b, h_c_ref, MATRIX_COLS, MATRIX_ROWS);
-    gpu_timer_stop(&timer_cpu);
-    gpu_timer_print(&timer_cpu, "CPU 矩阵加法 ");
+    cpu_timer_stop(&timer_cpu);
+    cpu_timer_print(&timer_cpu, "CPU 矩阵加法 ");
 
     // 验证结果
     printf("\n[主机] 验证 GPU 结果 ...\n");
@@ -362,7 +362,7 @@ int main(void)
     printf("  显式内存 H2D 传输   : %.4f ms\n", gpu_timer_get_elapsed_ms(&timer_h2d));
     printf("  显式内存 D2H 传输   : %.4f ms\n", gpu_timer_get_elapsed_ms(&timer_d2h));
     printf("  统一内存 Kernel+迁移: %.4f ms\n", gpu_timer_get_elapsed_ms(&timer_unified));
-    printf("  CPU 计算时间        : %.4f ms\n", gpu_timer_get_elapsed_ms(&timer_cpu));
+    printf("  CPU 计算时间        : %.4f ms\n", cpu_timer_get_elapsed_ms(&timer_cpu));
     printf("  显式内存结果验证    : %s\n", is_correct ? "通过 " : "失败 ");
     printf("  统一内存结果验证    : %s\n", is_unified_correct ? "通过 " : "失败 ");
     printf("=============================================================\n");
@@ -389,7 +389,7 @@ int main(void)
     gpu_timer_destroy(&timer_h2d);
     gpu_timer_destroy(&timer_kernel);
     gpu_timer_destroy(&timer_d2h);
-    gpu_timer_destroy(&timer_cpu);
+    cpu_timer_destroy(&timer_cpu);
     gpu_timer_destroy(&timer_unified);
 
     printf("[主机] 资源已释放，程序正常退出。\n\n");

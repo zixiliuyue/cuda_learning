@@ -312,12 +312,12 @@ int main(void)
      *  第七步：验证结果
      * -------------------------------------------------------- */
     printf("\n[主机] CPU 参考计算 ...\n");
-    GpuTimer timer_cpu;
-    gpu_timer_init(&timer_cpu);
-    gpu_timer_start(&timer_cpu);
+    CpuTimer timer_cpu;
+    cpu_timer_init(&timer_cpu);
+    cpu_timer_start(&timer_cpu);
     matrix_transpose_cpu(h_in, h_out_ref, MATRIX_COLS, MATRIX_ROWS);
-    gpu_timer_stop(&timer_cpu);
-    gpu_timer_print(&timer_cpu, "CPU 转置 ");
+    cpu_timer_stop(&timer_cpu);
+    cpu_timer_print(&timer_cpu, "CPU 转置 ");
 
     printf("\n[主机] 验证 GPU 结果 ...\n");
     int is_correct = compare_float_arrays(h_out, h_out_ref, num_elements, TOLERANCE);
@@ -413,7 +413,7 @@ int main(void)
     printf("=============================================================\n");
     printf("  矩阵尺寸        : %d x %d\n", MATRIX_ROWS, MATRIX_COLS);
     printf("  GPU Kernel      : %.4f ms\n", gpu_timer_get_elapsed_ms(&timer_kernel));
-    printf("  CPU 计算        : %.4f ms\n", gpu_timer_get_elapsed_ms(&timer_cpu));
+    printf("  CPU 计算        : %.4f ms\n", cpu_timer_get_elapsed_ms(&timer_cpu));
     printf("  结果验证        : %s\n", is_correct ? "通过 " : "失败 ");
     printf("=============================================================\n");
 
@@ -443,7 +443,7 @@ int main(void)
     gpu_timer_destroy(&timer_h2d);
     gpu_timer_destroy(&timer_kernel);
     gpu_timer_destroy(&timer_d2h);
-    gpu_timer_destroy(&timer_cpu);
+    cpu_timer_destroy(&timer_cpu);
 
     printf("[主机] 资源已释放，程序正常退出。\n\n");
     return is_correct ? 0 : 1;

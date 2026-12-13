@@ -170,12 +170,12 @@ int main(void)
 
     // CPU 参考
     printf("\n[主机] CPU 归约 ...\n");
-    GpuTimer timer_cpu;
-    gpu_timer_init(&timer_cpu);
-    gpu_timer_start(&timer_cpu);
+    CpuTimer timer_cpu;
+    cpu_timer_init(&timer_cpu);
+    cpu_timer_start(&timer_cpu);
     double cpu_sum = reduce_cpu(h_in, ARRAY_SIZE);
-    gpu_timer_stop(&timer_cpu);
-    gpu_timer_print(&timer_cpu, "CPU 归约 ");
+    cpu_timer_stop(&timer_cpu);
+    cpu_timer_print(&timer_cpu, "CPU 归约 ");
     printf("  CPU 结果: %.6f\n", cpu_sum);
 
     // 原子操作版本（慢）
@@ -238,5 +238,6 @@ int main(void)
     printf("  结果验证: %s\n", valid ? "通过" : "失败");
     cudaFree(d_in); cudaFree(d_out); cudaFree(d_block_sums);
     free(h_in);
+    cpu_timer_destroy(&timer_cpu);
     return valid ? 0 : 1;
 }

@@ -113,7 +113,7 @@ go test -race ./...
 | 路径 | 功能 |
 | :--- | :--- |
 | `common/include/cuda_utils.h` | `CUDA_SAFE_CALL` / `CHECK_KERNEL_ERROR` 与 CUDA 12/13 兼容设备查询 |
-| `common/include/timer.h` | 基于 CUDA Event 的高精度 GPU 计时器 |
+| `common/include/timer.h` | 基于 CUDA Event 的 `GpuTimer` 与基于单调时钟的 `CpuTimer` 计时器 |
 | `common/include/math_utils.h` | 数据初始化、参考对比与浮点误差检查 |
 | `common/include/platform.h` | Windows / Linux / macOS 跨平台检测宏 |
 | `common/cuda_kernels/softmax_kernel.cuh` | Header-only Warp 规约 Softmax 前向算子 |

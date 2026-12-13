@@ -286,7 +286,7 @@
 | 目录/文件 | 功能 |
 |-----------|------|
 | `include/cuda_utils.h` | CUDA 错误检查宏 (`CUDA_SAFE_CALL`)、设备信息查询 |
-| `include/timer.h` | 基于 CUDA Event 的高精度 GPU 计时器 |
+| `include/timer.h` | 基于 CUDA Event 的 `GpuTimer` 与基于单调时钟的 `CpuTimer` 计时器 |
 | `include/math_utils.h` | 数组初始化、结果验证、浮点比较 |
 | `include/platform.h` | 跨平台检测宏 (Windows/macOS/Linux) |
 | `cuda_kernels/softmax_kernel.cuh` | 高频基础 Kernel：Softmax 前向（warp-level 规约） |

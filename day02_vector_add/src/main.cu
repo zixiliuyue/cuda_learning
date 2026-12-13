@@ -263,15 +263,15 @@ int main(void)
 
     printf("\n[主机] 正在用 CPU 计算参考结果以验证 ...\n");
 
-    GpuTimer timer_cpu;
-    gpu_timer_init(&timer_cpu);
-    gpu_timer_start(&timer_cpu);
+    CpuTimer timer_cpu;
+    cpu_timer_init(&timer_cpu);
+    cpu_timer_start(&timer_cpu);
 
     // 在 CPU 上计算相同的向量加法作为参考
     vector_add_cpu(h_a, h_b, h_c_ref, VECTOR_SIZE);
 
-    gpu_timer_stop(&timer_cpu);
-    gpu_timer_print(&timer_cpu, "CPU 参考计算 ");
+    cpu_timer_stop(&timer_cpu);
+    cpu_timer_print(&timer_cpu, "CPU 参考计算 ");
 
     // 对比 GPU 和 CPU 的结果
     printf("\n[主机] 验证 GPU 计算结果 ...\n");
@@ -292,7 +292,7 @@ int main(void)
      * -------------------------------------------------------- */
 
     double kernel_ms = gpu_timer_get_elapsed_ms(&timer_kernel);
-    double cpu_ms = gpu_timer_get_elapsed_ms(&timer_cpu);
+    double cpu_ms = cpu_timer_get_elapsed_ms(&timer_cpu);
 
     printf("\n");
     printf("=============================================================\n");
@@ -343,7 +343,7 @@ int main(void)
     gpu_timer_destroy(&timer_h2d);
     gpu_timer_destroy(&timer_kernel);
     gpu_timer_destroy(&timer_d2h);
-    gpu_timer_destroy(&timer_cpu);
+    cpu_timer_destroy(&timer_cpu);
 
     printf("[主机] 资源已释放，程序正常退出。\n\n");
 

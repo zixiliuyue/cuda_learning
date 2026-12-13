@@ -183,7 +183,7 @@ WSL2_LAB_META = {
 
 COMMON_DESC = {
     "cuda_utils.h": "CUDA 错误检查宏 (CUDA_SAFE_CALL / CHECK_KERNEL_ERROR) 与 CUDA 12/13 跨版本设备查询",
-    "timer.h": "基于 CUDA Event 的高精度 GPU 计时封装",
+    "timer.h": "基于 CUDA Event 的 GpuTimer 与基于单调时钟的 CpuTimer 计时封装",
     "math_utils.h": "向量/矩阵初始化、误差校验与浮点对比工具",
     "platform.h": "Windows / Linux / macOS 跨平台编译宏封装",
     "softmax_kernel.cuh": "高频算子：在线/Warp 规约 Softmax 前向 Kernel（Header-only）",

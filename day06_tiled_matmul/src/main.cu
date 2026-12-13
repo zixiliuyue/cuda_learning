@@ -291,12 +291,12 @@ int main(void)
      *  CPU 参考计算
      * -------------------------------------------------------- */
     printf("\n[主机] CPU 参考计算（可能需要几秒）...\n");
-    GpuTimer timer_cpu;
-    gpu_timer_init(&timer_cpu);
-    gpu_timer_start(&timer_cpu);
+    CpuTimer timer_cpu;
+    cpu_timer_init(&timer_cpu);
+    cpu_timer_start(&timer_cpu);
     matmul_cpu(h_a, h_b, h_c_ref, MATRIX_SIZE);
-    gpu_timer_stop(&timer_cpu);
-    gpu_timer_print(&timer_cpu, "CPU 矩阵乘法 ");
+    cpu_timer_stop(&timer_cpu);
+    cpu_timer_print(&timer_cpu, "CPU 矩阵乘法 ");
 
     /* --------------------------------------------------------
      *  GPU 朴素实现
@@ -331,7 +331,7 @@ int main(void)
     /* --------------------------------------------------------
      *  性能总结
      * -------------------------------------------------------- */
-    double cpu_ms = gpu_timer_get_elapsed_ms(&timer_cpu);
+    double cpu_ms = cpu_timer_get_elapsed_ms(&timer_cpu);
     double naive_ms = gpu_timer_get_elapsed_ms(&timer_naive);
     double tiled_ms = gpu_timer_get_elapsed_ms(&timer_tiled);
 
@@ -366,7 +366,7 @@ int main(void)
     CUDA_SAFE_CALL(cudaFree(d_b));
     CUDA_SAFE_CALL(cudaFree(d_c));
     free(h_a); free(h_b); free(h_c_naive); free(h_c_tiled); free(h_c_ref);
-    gpu_timer_destroy(&timer_cpu);
+    cpu_timer_destroy(&timer_cpu);
     gpu_timer_destroy(&timer_naive);
     gpu_timer_destroy(&timer_tiled);
 

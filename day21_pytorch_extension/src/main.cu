@@ -100,12 +100,12 @@ int main(void)
 
     // CPU ReLU
     printf("\n[主机] CPU ReLU ...\n");
-    GpuTimer timer_cpu;
-    gpu_timer_init(&timer_cpu);
-    gpu_timer_start(&timer_cpu);
+    CpuTimer timer_cpu;
+    cpu_timer_init(&timer_cpu);
+    cpu_timer_start(&timer_cpu);
     relu_cpu(h_input, h_output_cpu, n);
-    gpu_timer_stop(&timer_cpu);
-    gpu_timer_print(&timer_cpu, "CPU ReLU");
+    cpu_timer_stop(&timer_cpu);
+    cpu_timer_print(&timer_cpu, "CPU ReLU");
 
     // 验证
     int correct = compare_float_arrays(h_output_gpu, h_output_cpu, n, TOLERANCE);
@@ -123,7 +123,7 @@ int main(void)
     cudaFree(d_input); cudaFree(d_output);
     free(h_input); free(h_output_gpu); free(h_output_cpu);
     gpu_timer_destroy(&timer_gpu);
-    gpu_timer_destroy(&timer_cpu);
+    cpu_timer_destroy(&timer_cpu);
 
     printf("[主机] 程序正常退出。\n\n");
     return correct ? 0 : 1;

@@ -138,7 +138,7 @@ float ms;
 cudaEventElapsedTime(&ms, start, stop);   // GPU 精确计时(毫秒)
 cudaEventDestroy(start); cudaEventDestroy(stop);
 ```
-> 本项目封装见 `common/include/timer.h` 的 `GpuTimer`。
+> 本项目封装见 `common/include/timer.h` 的 `GpuTimer`（GPU 计时）与 `CpuTimer`（主机 CPU 计时）。
 
 ---
 
