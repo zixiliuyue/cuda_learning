@@ -42,6 +42,60 @@
   .bank-slot.hot-bad { background: var(--rose); color: #fff; border-color: #fecdd3; font-weight: 800; }
   .bank-slot.hot-ok { background: var(--green); color: #071202; border-color: #d9f99d; font-weight: 800; }
   [data-slide-theme="paper"] .bank-slot.hot-ok { color: #ffffff; border-color: var(--green); }
+  .swz-strip {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 5px;
+  }
+  .swz-box {
+    padding: 6px 3px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-inset);
+    font-family: var(--mono);
+    font-size: 11px;
+    text-align: center;
+    line-height: 1.3;
+    transition: all 0.16s ease;
+  }
+  .swz-box .sub { display: block; font-size: 9.5px; color: var(--muted); font-weight: 400; }
+  .swz-box.focus {
+    background: var(--green-soft);
+    border-color: var(--green);
+    color: var(--text);
+    font-weight: 800;
+    transform: translateY(-2px);
+  }
+  .swz-box.pair-alt {
+    background: var(--cyan-soft);
+    border-color: rgba(56, 189, 248, 0.45);
+  }
+  .chunk-grid {
+    display: grid;
+    grid-template-columns: 52px repeat(8, 1fr);
+    gap: 4px;
+    align-items: center;
+  }
+  .chunk-hdr {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+  }
+  .chunk-cell {
+    padding: 5px 2px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--bg-inset);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    text-align: center;
+  }
+  .chunk-cell.hit {
+    background: var(--green-soft);
+    border-color: var(--green);
+    font-weight: 800;
+  }
 </style>
 </head>
 <body
@@ -62,7 +116,8 @@
         <div class="cover-pills">
           <div class="pill">朴素版 <strong>matrix_transpose_kernel</strong></div>
           <div class="pill">共享内存 <strong>TILE_DIM = 32, BLOCK_ROWS = 8</strong></div>
-          <div class="pill">零冲突秘诀 <strong>tile[32][32 + 1]</strong></div>
+          <div class="pill">经典方案 <strong>PAD=1 · tile[32][33]</strong></div>
+          <div class="pill">零浪费进阶 <strong>XOR Swizzle (col ^ row)</strong></div>
         </div>
         <div><button class="btn btn-primary" onclick="goToSlide(1)">开始交互图解 →</button></div>
       </div>
@@ -138,28 +193,29 @@
     <!-- SLIDE 4: 核心交互 -->
     <section class="slide" data-title="32-Bank 银行冲突模拟器">
       <div class="slide-header">
-        <div class="slide-title">3. 交互实验：<span class="amber">PAD=0 (32-way 冲突)</span> vs <span class="accent">PAD=1 (零冲突)</span></div>
-        <span class="slide-tag">Bank = (row * (32 + PAD) + col) % 32</span>
+        <div class="slide-title">3. 交互实验：<span class="amber">PAD=0</span> vs <span class="accent">PAD=1</span> vs <span class="cyan">XOR Swizzle</span></div>
+        <span class="slide-tag">Bank = (row * stride + phys_col) % 32</span>
       </div>
       <div class="slide-body">
         <div class="ctrl-row" style="justify-content:space-between;">
           <div class="ctrl-row">
             <button class="pill-tab active" id="btnPad0" type="button">PAD = 0（tile[32][32]）</button>
             <button class="pill-tab" id="btnPad1" type="button">PAD = 1（tile[32][33]）</button>
-            <button class="btn btn-cyan" id="btnNextCol" type="button">切换读取列 col = <span id="colVal">0</span></button>
+            <button class="pill-tab" id="btnSwizzle" type="button">XOR Swizzle（tile[32][32] 零浪费）</button>
+            <button class="btn btn-cyan" id="btnNextCol" type="button">切换读取逻辑列 col = <span id="colVal">0</span></button>
           </div>
           <span class="txn-badge txn-bad" id="bankStatusBadge">32-way Bank Conflict!</span>
         </div>
 
         <div class="grid-2-asym">
           <div class="card">
-            <h3><span class="dot dot-amber"></span>Tile 前 8×8 子块映射的 Bank 编号</h3>
-            <p class="muted" style="font-size:12px;">以 8 Banks（对应真实硬件 32 Banks 的缩微规律）演示读取第 <code id="curColCode">0</code> 列 <code>tile[tx][col]</code>：</p>
+            <h3><span class="dot dot-amber"></span><span id="miniGridTitle">Tile 前 8×8 子块映射的 Bank 编号</span></h3>
+            <p class="muted" id="miniGridDesc" style="font-size:12px;">以 8 Banks（对应真实硬件 32 Banks 的缩微规律）演示读取第 <code id="curColCode">0</code> 列 <code>tile[tx][col]</code>：</p>
             <div class="bank-grid" id="miniTileGrid"></div>
           </div>
 
           <div class="card">
-            <h3><span class="dot dot-green"></span>硬件 32 Banks 真实命中分布（<code>tx = 0..31</code> 读 <code>tile[tx][col]</code>）</h3>
+            <h3><span class="dot dot-green"></span>硬件 32 Banks 真实命中分布（<code>tx = 0..31</code> 读逻辑列 <code id="hwColCode">0</code>）</h3>
             <p class="muted" style="font-size:12px;">下方 32 个格子代表物理 Bank 0~31。若全部线程挤入同一个 Bank，硬件只能串行 32 拍吐出数据：</p>
             <div class="bank-bar-wrap" id="hwBankBars"></div>
             <div class="formula-box" id="bankFormulaBox" style="font-size:12.5px; margin-top:4px;"></div>
@@ -168,10 +224,61 @@
       </div>
     </section>
 
-    <!-- SLIDE 5 -->
+    <!-- SLIDE 5: XOR Swizzle 原理与 16B Chunk 对齐 -->
+    <section class="slide" data-title="XOR Swizzle 门牌洗牌与 16B 对齐">
+      <div class="slide-header">
+        <div class="slide-title">4. 进阶零开销方案：<span class="cyan">XOR Swizzle</span>（门牌洗牌与 16B 对齐）</div>
+        <span class="slide-tag">CUTLASS / FlashAttention 工业级方案</span>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2-asym">
+          <div class="card">
+            <h3><span class="dot dot-cyan"></span>只在本行内换座位 + 存取同一门牌函数</h3>
+            <div class="ctrl-row" style="justify-content:space-between;">
+              <div class="ctrl-row">
+                <button class="pill-tab" data-swz-row="0" type="button">row = 0</button>
+                <button class="pill-tab" data-swz-row="1" type="button">row = 1</button>
+                <button class="pill-tab active" data-swz-row="2" type="button">row = 2</button>
+                <button class="pill-tab" data-swz-row="3" type="button">row = 3</button>
+              </div>
+              <span class="muted mono" id="swzRuleLabel" style="font-size:11.5px;"></span>
+            </div>
+            <div class="muted" style="font-size:11.5px;">逻辑原顺序（按 <code>col = 0..7</code>）：</div>
+            <div class="swz-strip" id="swzOrigStrip"></div>
+            <div class="muted" style="font-size:11.5px;">物理新顺序（存到 <code>phys = col ^ row</code>，高亮元素 <code>C</code> 所在物理列）：</div>
+            <div class="swz-strip" id="swzPhysStrip"></div>
+            <div class="formula-box" style="font-size:11.5px; line-height:1.55;">
+              <strong>为什么转置读回不会取错？</strong> 共用同一门牌函数 <code>addr(r,c) = tile[r][c ^ r]</code>：<br/>
+              • 阶段 1 线程 B 存入 <code>in[1][2]</code> → <code>addr(1,2) = tile[1][2 ^ 1] = tile[1][3]</code><br/>
+              • 阶段 2 线程 A 写 <code>out[2][1]</code>（需 <code>in[1][2]</code>）→ <code>addr(1,2) = tile[1][3]</code> ✅
+            </div>
+          </div>
+
+          <div class="card">
+            <h3><span class="dot dot-green"></span>为何工业界用 16B Chunk（<code>8×8</code>）讲 Swizzle？</h3>
+            <p class="muted" style="font-size:12px;">
+              <code>float4 / cp.async</code> 每次搬 <strong>16 字节（4 个连续 float）</strong>。<code>PAD = +1</code>（+4B）会破坏 16B 对齐；Swizzle 把一行 32 个 float 打包成 <strong>8 个 16B Chunk</strong>，仅对块号做 <code>chunk_col ^ row</code> 洗牌（块内 4 个 float 不动）：
+            </p>
+            <div class="chunk-grid" id="chunkSwizzleGrid"></div>
+            <table class="data-table" style="font-size:11.5px;">
+              <thead>
+                <tr><th>方案</th><th>额外空间</th><th>16B 对齐</th><th>按列读取冲突</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>PAD = 0</code></td><td>0%</td><td>✅ 保持</td><td style="color:var(--rose);font-weight:700;">❌ 32-way</td></tr>
+                <tr><td><code>PAD = 1</code></td><td>+3.1%</td><td style="color:var(--rose);">❌ 破坏（改 +4 浪费 12.5%）</td><td style="color:var(--green);font-weight:700;">✅ 0 冲突</td></tr>
+                <tr><td><code>XOR Swizzle</code></td><td style="color:var(--green);font-weight:700;"><strong>0%</strong></td><td style="color:var(--green);font-weight:700;">✅ 完美 16B/128B 对齐</td><td style="color:var(--green);font-weight:700;">✅ 0 冲突</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6 -->
     <section class="slide" data-title="模板实现与工程速查">
       <div class="slide-header">
-        <div class="slide-title">4. <code>matrix_transpose_shared_kernel&lt;PAD&gt;</code> 关键结论</div>
+        <div class="slide-title">5. <code>matrix_transpose_shared_kernel&lt;PAD&gt;</code> 关键结论</div>
         <span class="slide-tag">day04_matrix_transpose</span>
       </div>
       <div class="slide-body">
@@ -191,9 +298,10 @@
           </div>
           <div class="card">
             <h3><span class="dot dot-cyan"></span>核心直觉与调优口诀</h3>
-            <ul style="padding-left:18px; font-size:14px; line-height:1.8;">
-              <li><strong>只多花 128 字节/Block</strong>（32 行 × 1 float），却让同列相邻行的 Bank 编号恒错开 <code>+1</code>，彻底消除 32-way 冲突。</li>
-              <li><strong>每线程 4 行（32×8 线程块）</strong>：用 256 线程覆盖 1024 元素，提高寄存器指令级并行并控制 Block 规模。</li>
+            <ul style="padding-left:18px; font-size:13.5px; line-height:1.75;">
+              <li><strong>+1 Padding</strong>：只多花 128 字节/Block（32 行 × 1 float），标量转置场景最简单直接，彻底消除 32-way 冲突。</li>
+              <li><strong>XOR Swizzle</strong>：在向量化 <code>float4</code> / Tensor Core（CUTLASS / FlashAttention）场景下，零空间浪费且保住 16B 对齐。</li>
+              <li><strong>每线程 4 行（32×8 线程块）</strong>：用 256 线程覆盖 1024 元素，每轮读 8 行，4 轮铺满（<code>j = 0, 8, 16, 24</code>）。</li>
               <li><strong>错误校验闭环</strong>：核函数后紧跟 <code>CHECK_KERNEL_ERROR()</code> 捕获越界与配置错误。</li>
             </ul>
           </div>
@@ -205,42 +313,69 @@
 
 <script src="../../docs/assets/slides-kit/slides.js"></script>
 <script>
-  // Slide 4: 32-Bank 银行冲突模拟器（同步展示 8x8 缩微直观图与真实 32-Bank 硬件分布）
-  let pad = 0;
+  // Slide 4: 32-Bank 银行冲突模拟器（支持 PAD=0 / PAD=1 / XOR Swizzle 三模式对比）
+  let mode = 'pad0'; // 'pad0' | 'pad1' | 'swizzle'
   let activeCol = 0;
   const miniTileGrid = document.getElementById('miniTileGrid');
   const hwBankBars = document.getElementById('hwBankBars');
   const bankStatusBadge = document.getElementById('bankStatusBadge');
   const bankFormulaBox = document.getElementById('bankFormulaBox');
+  const miniGridTitle = document.getElementById('miniGridTitle');
+  const miniGridDesc = document.getElementById('miniGridDesc');
 
   function renderBankDemo() {
-    document.getElementById('btnPad0').classList.toggle('active', pad === 0);
-    document.getElementById('btnPad1').classList.toggle('active', pad === 1);
+    document.getElementById('btnPad0').classList.toggle('active', mode === 'pad0');
+    document.getElementById('btnPad1').classList.toggle('active', mode === 'pad1');
+    document.getElementById('btnSwizzle').classList.toggle('active', mode === 'swizzle');
     document.getElementById('colVal').textContent = String(activeCol);
-    document.getElementById('curColCode').textContent = String(activeCol);
+    document.getElementById('hwColCode').textContent = String(activeCol);
 
-    // 8x8 缩微矩阵，按 stride = 8 + pad 映射 8 个 Bank 帮助直觉理解错位效应
+    if (mode === 'swizzle') {
+      miniGridTitle.textContent = 'Tile 前 8×8 物理布局（每行按 col ^ row 换座位）';
+      miniGridDesc.innerHTML =
+        `第 0..7 列为物理格（对应 Bank 0..7），高亮正在读取的逻辑第 <code>${activeCol}</code> 列元素：`;
+    } else {
+      miniGridTitle.textContent = 'Tile 前 8×8 子块映射的 Bank 编号';
+      miniGridDesc.innerHTML =
+        `以 8 Banks（对应真实硬件 32 Banks 的缩微规律）演示读取第 <code>${activeCol}</code> 列 <code>tile[tx][col]</code>：`;
+    }
+
+    // 8x8 缩微矩阵
     miniTileGrid.innerHTML = '';
+    const pad = mode === 'pad1' ? 1 : 0;
     const strideMini = 8 + pad;
     for (let r = 0; r < 8; r++) {
       for (let c = 0; c < 8; c++) {
-        const bk = (r * strideMini + c) % 8;
         const el = document.createElement('div');
-        const isHit = c === activeCol;
-        el.className = 'bank-cell ' + (isHit ? (pad === 0 ? 'hit-conflict' : 'hit-clean') : 'dim');
-        el.innerHTML = `(${r},${c})<span class="bk">Bank ${bk}</span>`;
-        el.title = `点击选中第 ${c} 列`;
-        el.style.cursor = 'pointer';
-        el.onclick = () => { activeCol = c; renderBankDemo(); };
+        if (mode === 'swizzle') {
+          // 物理列 c 存放的是逻辑列 origCol = c ^ r，物理 Bank 即 c
+          const origCol = c ^ r;
+          const isHit = origCol === activeCol;
+          el.className = 'bank-cell ' + (isHit ? 'hit-clean' : 'dim');
+          el.innerHTML = `(${r},${origCol})<span class="bk">格${c}·B${c}</span>`;
+          el.title = `点击选中逻辑第 ${origCol} 列`;
+          el.style.cursor = 'pointer';
+          el.onclick = () => { activeCol = origCol; renderBankDemo(); };
+        } else {
+          const bk = (r * strideMini + c) % 8;
+          const isHit = c === activeCol;
+          el.className = 'bank-cell ' + (isHit ? (mode === 'pad0' ? 'hit-conflict' : 'hit-clean') : 'dim');
+          el.innerHTML = `(${r},${c})<span class="bk">Bank ${bk}</span>`;
+          el.title = `点击选中第 ${c} 列`;
+          el.style.cursor = 'pointer';
+          el.onclick = () => { activeCol = c; renderBankDemo(); };
+        }
         miniTileGrid.appendChild(el);
       }
     }
 
-    // 真实 32-Bank 统计（TILE_DIM = 32, stride = 32 + pad）
+    // 真实 32-Bank 统计（TILE_DIM = 32）
     const counts = new Array(32).fill(0);
     const stride32 = 32 + pad;
     for (let tx = 0; tx < 32; tx++) {
-      const bank = (tx * stride32 + activeCol) % 32;
+      const bank = mode === 'swizzle'
+        ? (tx * 32 + (activeCol ^ tx)) % 32
+        : (tx * stride32 + activeCol) % 32;
       counts[bank]++;
     }
     const maxWay = Math.max(...counts);
@@ -255,23 +390,86 @@
       hwBankBars.appendChild(bar);
     }
 
-    if (maxWay > 1) {
+    if (mode === 'pad0') {
       bankStatusBadge.className = 'txn-badge txn-bad';
       bankStatusBadge.textContent = `${maxWay}-way Bank Conflict`;
       bankFormulaBox.innerHTML =
         `stride = 32 + 0 = 32 → (tx * 32 + ${activeCol}) % 32 恒等于 <strong style="color:var(--rose);">Bank ${activeCol}</strong>！32 个线程全挤在同一 Bank，串行化 32 倍。`;
-    } else {
+    } else if (mode === 'pad1') {
       bankStatusBadge.className = 'txn-badge txn-good';
       bankStatusBadge.textContent = '1-way · 零冲突并行';
       bankFormulaBox.innerHTML =
-        `stride = 32 + 1 = 33 → (tx * 33 + ${activeCol}) % 32 = (tx + ${activeCol}) % 32！<strong style="color:var(--green);">32 线程均匀命中 Bank 0~31，1 拍并发读完。</strong>`;
+        `stride = 32 + 1 = 33 → (tx * 33 + ${activeCol}) % 32 = (tx + ${activeCol}) % 32！<strong style="color:var(--green);">32 线程均匀命中 Bank 0~31，1 拍并发读完（多占 +1 列）。</strong>`;
+    } else {
+      bankStatusBadge.className = 'txn-badge txn-good';
+      bankStatusBadge.textContent = '1-way · 零冲突（0 浪费）';
+      const ex = [0, 1, 2, 3].map(tx => `tx=${tx}→B${tx ^ activeCol}`).join(' · ');
+      bankFormulaBox.innerHTML =
+        `phys_col = ${activeCol} ^ tx（如 ${ex}）→ <strong style="color:var(--green);">32 线程双射命中 Bank 0~31，无需 +1 占位！</strong>`;
     }
   }
 
-  document.getElementById('btnPad0').onclick = () => { pad = 0; renderBankDemo(); };
-  document.getElementById('btnPad1').onclick = () => { pad = 1; renderBankDemo(); };
+  document.getElementById('btnPad0').onclick = () => { mode = 'pad0'; renderBankDemo(); };
+  document.getElementById('btnPad1').onclick = () => { mode = 'pad1'; renderBankDemo(); };
+  document.getElementById('btnSwizzle').onclick = () => { mode = 'swizzle'; renderBankDemo(); };
   document.getElementById('btnNextCol').onclick = () => { activeCol = (activeCol + 1) % 8; renderBankDemo(); };
   renderBankDemo();
+
+  // Slide 5: XOR Swizzle 行内换座位 & 16B Chunk 对齐图解
+  let swzRow = 2;
+  const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+  const swzDescriptions = [
+    'row=0 (000₂)：全部不动，原样存放',
+    'row=1 (001₂)：相邻两两对调（0↔1, 2↔3...）',
+    'row=2 (010₂)：每 4 格前对与后对互换（[0,1]↔[2,3]）',
+    'row=3 (011₂)：每 4 格内部整组倒序（0123→3210）'
+  ];
+
+  function renderSwizzleSlide() {
+    document.querySelectorAll('[data-swz-row]').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.swzRow) === swzRow);
+    });
+    document.getElementById('swzRuleLabel').textContent = swzDescriptions[swzRow];
+
+    const origStrip = document.getElementById('swzOrigStrip');
+    const physStrip = document.getElementById('swzPhysStrip');
+    origStrip.innerHTML = '';
+    physStrip.innerHTML = '';
+
+    // 物理槽位 p 存放的是 origCol = p ^ swzRow
+    for (let c = 0; c < 8; c++) {
+      const oBox = document.createElement('div');
+      oBox.className = 'swz-box ' + (c === 2 ? 'focus' : (c < 4 ? 'pair-alt' : ''));
+      oBox.innerHTML = `${letters[c]}<span class="sub">col=${c}</span>`;
+      origStrip.appendChild(oBox);
+
+      const origCol = c ^ swzRow;
+      const pBox = document.createElement('div');
+      pBox.className = 'swz-box ' + (origCol === 2 ? 'focus' : (origCol < 4 ? 'pair-alt' : ''));
+      pBox.innerHTML = `${letters[origCol]}<span class="sub">格${c} (←${origCol})</span>`;
+      physStrip.appendChild(pBox);
+    }
+
+    const chunkGrid = document.getElementById('chunkSwizzleGrid');
+    chunkGrid.innerHTML = '<div class="chunk-hdr">row \\ col</div>';
+    for (let c = 0; c < 8; c++) {
+      chunkGrid.innerHTML += `<div class="chunk-hdr">格${c}</div>`;
+    }
+    for (let r = 0; r < 4; r++) {
+      chunkGrid.innerHTML += `<div class="chunk-hdr">row=${r}</div>`;
+      for (let p = 0; p < 8; p++) {
+        // 物理块 p 存放逻辑 Chunk (p ^ r)，高亮逻辑 Chunk 2 的散布轨迹
+        const logicalChunk = p ^ r;
+        const isHit = logicalChunk === 2;
+        chunkGrid.innerHTML += `<div class="chunk-cell ${isHit ? 'hit' : ''}">C${logicalChunk}</div>`;
+      }
+    }
+  }
+
+  document.querySelectorAll('[data-swz-row]').forEach(btn => {
+    btn.onclick = () => { swzRow = Number(btn.dataset.swzRow); renderSwizzleSlide(); };
+  });
+  renderSwizzleSlide();
 </script>
 </body>
 </html>

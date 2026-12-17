@@ -4,7 +4,7 @@ window.REPO_CATALOG = {
   "meta": {
     "projectName": "CUDA & AI Infra 工程知识库",
     "repoPath": "cuda_learning",
-    "generatedDate": "2026-12-08",
+    "generatedDate": "2026-12-17",
     "targetHardware": "NVIDIA RTX 5060 Ti 16GB (Blackwell · sm_120)",
     "cudaSupport": "CUDA 12.8 ~ 13.x（已在 CUDA 13.1 + VS 2022 实测）",
     "platforms": "Windows 11 (NMake / CMake) · WSL2 / Linux · macOS (Python)",
@@ -23,7 +23,7 @@ window.REPO_CATALOG = {
     "topicDocs": 94,
     "anchorDocs": 20,
     "slidesCount": 16,
-    "slidesPages": 59,
+    "slidesPages": 60,
     "diagramsCount": 10,
     "testFiles": 14,
     "testCases": 61,
@@ -522,12 +522,13 @@ window.REPO_CATALOG = {
           "name": "day04_bank_conflict_slides.html",
           "title": "矩阵转置：合并写入与 Shared Memory 银行冲突消除",
           "path": "day04_matrix_transpose/assets/day04_bank_conflict_slides.html",
-          "slideCount": 5,
+          "slideCount": 6,
           "sections": [
             "封面",
             "朴素转置的访存不对称",
             "Shared Memory 坐标旋转",
             "32-Bank 银行冲突模拟器",
+            "XOR Swizzle 门牌洗牌与 16B 对齐",
             "模板实现与工程速查"
           ]
         }
@@ -5531,7 +5532,7 @@ window.REPO_CATALOG = {
       {
         "name": "timer.h",
         "path": "common/include/timer.h",
-        "desc": "基于 CUDA Event 的高精度 GPU 计时封装"
+        "desc": "基于 CUDA Event 的 GpuTimer 与基于单调时钟的 CpuTimer 计时封装"
       }
     ],
     "kernels": [

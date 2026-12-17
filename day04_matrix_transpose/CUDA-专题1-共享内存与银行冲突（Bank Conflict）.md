@@ -45,6 +45,22 @@ Shared Memory 位于每个 SM 内部，与 L1 Cache 共享同一块片上高速 
   - 静态：`__shared__ float tile[32][33];`（编译期确定大小）
   - 动态：`extern __shared__ float smem[];`（Kernel 启动时通过第三个尖括号参数 `<<<grid, block, bytes>>>` 指定）
 
+### 2.1 Shared Memory 是不是就是 L1 Cache？
+
+**不是同一个东西，但它们住同一套物理硬件里**——可以理解成**同一块片上 SRAM 划出来的两间功能不同的房间**：
+
+1. **物理层（Unified Data Cache）**：从 Volta 及之后的现代架构起，每个 SM 内部只有一整块片上高速 SRAM，按比例一分为二：一部分划给 **Shared Memory**，剩下的自动划给 **L1 Cache**；还可通过 `cudaFuncSetAttribute(..., cudaFuncAttributePreferredSharedMemoryCarveout, ...)` 动态调节切分比例（Carveout）。
+2. **逻辑层（完全不同的管理机制）**：
+
+| 对比维度 | **Shared Memory（共享内存）** | **L1 Cache（一级缓存）** |
+| :--- | :--- | :--- |
+| **管理方式** | **程序员显式管理**（`__shared__` 申请并手动搬运） | **硬件全自动管理**（对程序员透明，无法手动指定留存） |
+| **数据驻留性** | **绝不被硬件踢出**：只要 Block 没结束，数据 100% 留在片上 | **随时可能被淘汰**：缓存满时按硬件策略被新数据顶掉 |
+| **核心用途** | Block 内多线程协作交换数据（配合 `__syncthreads()` 与 32-Bank 优化） | 自动缓存 Global / Local Memory 读取，加速重复访存 |
+| **地址空间** | 独立的 `__shared__` 片上空间（不占全局显存） | Global / Local Memory 地址的片上临时副本 |
+
+> **一句话类比**：L1 Cache 是硬件帮你顺手留一份的“自动缓存”，满额即淘汰；Shared Memory 是程序员亲手写进代码里的“片上高速草稿本”，保证 Block 算完前稳稳留在片上不丢失。
+
 ---
 
 ## 三、32-Bank 交错映射与银行冲突原理
@@ -155,35 +171,65 @@ __global__ void transpose_padding(const float* __restrict__ in,
 
 **Padding 的两个局限**：
 1. 多浪费了一小块共享内存（在 Tensor Core 大 Tile 场景下，共享内存寸土寸金，哪怕多出几 KB 都可能让 SM 少驻留一个 Block）；
-2. 若使用 `float4`（16B）或 `cp.async` 16 字节指令写入，`+1`（4 字节）会直接破坏 **16 字节地址对齐**，迫使你补 `+4`（浪费 12.5% 共享内存）。
+2. 若使用 `float4`（16B）或 `cp.async` 16 字节指令写入，`+1`（4 字节）会直接破坏 **16 字节地址对齐**，迫使你补 `+4`（浪费 12.5% 共享内存，且 `36 % 32 = 4` 仍可能冲突）。
 
-**Swizzle 的思想**：不增加任何冗余空间，而是通过**位异或（XOR）**改变逻辑列号到物理列号的映射，让**无论按行还是按列**，一个 Warp 访问到的 Bank 编号都是 $\{0, 1, \dots, 31\}$ 的一个双射置换！
+**Swizzle 的核心直觉**：
+- **Padding** 改的是“容器大小”（每行多塞空位把下一行挤斜）；
+- **Swizzle** 不改容器大小（还是 `32×32`），改的是**“门牌号规则”**——存进同一行之前，按行号把各列的物理座位号做一次**按位异或（XOR `^`）洗牌**。
 
-以简化版的 $8 \times 8$（每格 1 个 16B Chunk）为例，物理列号定义为：
+#### 第一步：先在 `tile[32][32]`（标量 `float`）上看“洗牌”怎么消冲突
 
-$$\text{phys\_col} = \text{col} \oplus \text{row}$$
+规定一套统一规则：**逻辑坐标 `(row, col)` 必须存到物理位置 `tile[row][col ^ row]`**。
 
-| `row \ col` | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+以原本全撞在 **Bank 2** 的第 `col = 2` 列为例，看看洗牌后每个元素落在哪个 Bank：
+
+| 逻辑元素 `(row, col=2)` | 物理列号 `2 ^ row` | 物理位置 | 所属 Bank（`phys_col % 32`） |
+| :--- | :---: | :--- | :---: |
+| `(0, 2)` | `2 ^ 0 = 2` | `tile[0][2]` | **Bank 2** |
+| `(1, 2)` | `2 ^ 1 = 3` | `tile[1][3]` | **Bank 3** |
+| `(2, 2)` | `2 ^ 2 = 0` | `tile[2][0]` | **Bank 0** |
+| `(3, 2)` | `2 ^ 3 = 1` | `tile[3][1]` | **Bank 1** |
+| ... | ... | ... | ... |
+| `(31, 2)` | `2 ^ 31 = 29` | `tile[31][29]` | **Bank 29** |
+
+- **按列读（如第 2 列）**：原本堆在 `Bank 2` 的 32 个元素，被打散到 `Bank 2, 3, 0, 1, ..., 29` 这 **32 个不同 Bank** → **0 冲突**！
+- **按行写（如第 2 行 `col = 0..31`）**：`0^2=2, 1^2=3, 2^2=0, 3^2=1...` 只是把 `0..31` 两两对调位置（数学上的**双射**），绝不会两个元素抢同一个物理格子，也依然覆盖全部 32 个 Bank → **0 冲突**！
+
+#### 第二步：为什么读写代码都用 `^` 就能对应上？
+
+```cpp
+// Swizzle 风格写入与读取（以 32x32 float 为例，无需 +1 占位）
+// 统一门牌规则：逻辑 (r, c) <-> 物理 tile[r][c ^ r]
+__shared__ float tile[32][32];
+
+// 1. 写入：当前线程负责逻辑 (r = threadIdx.y, c = threadIdx.x)
+int swiz_x = threadIdx.x ^ threadIdx.y;
+tile[threadIdx.y][swiz_x] = val;
+__syncthreads();
+
+// 2. 读取（转置）：现在要取转置后的逻辑元素 (r = threadIdx.x, c = threadIdx.y)
+//    按同一套门牌规则代入 (r, c)，物理列号就是 c ^ r = threadIdx.y ^ threadIdx.x
+int read_col = threadIdx.y ^ threadIdx.x;
+float out_val = tile[threadIdx.x][read_col];
+```
+
+> **注意**：阶段 2 用 `threadIdx.y ^ threadIdx.x` 并不是在做“逆运算”，而是因为转置后你想读的是逻辑位置 `(r = tx, c = ty)`，代入同一套存储规则 `tile[r][c ^ r]` 自然就得到 `tile[tx][ty ^ tx]`（同时因 `^` 满足 `(a ^ b) ^ b = a`，从物理坐标反推逻辑坐标也同样只需再 `^ r` 一次）。
+
+#### 第三步：工业界为何常用 $8 \times 8$（16B Chunk）表格讲 Swizzle？
+
+CUTLASS / FlashAttention 为了跑满带宽，通常用 `float4` 或 `cp.async` **一次搬运 16 字节（即 4 个连续 `float` 打包成 1 个 16B Chunk）**。此时：
+- 一行 `32` 个 `float`（128 字节）= **`8` 个 16B Chunk**（块号 `0 ~ 7`，每块内部 4 个 `float` 必须紧挨着，才能保住 16 字节对齐）。
+- 因此不再拆散单个 `float`，而是**以 16B Chunk 为最小颗粒做洗牌**：$\text{phys\_chunk} = \text{chunk\_col} \oplus \text{row}$：
+
+| `row \ chunk_col` | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **0** | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 | **1** | 1 | 0 | 3 | 2 | 5 | 4 | 7 | 6 |
 | **2** | 2 | 3 | 0 | 1 | 6 | 7 | 4 | 5 |
 | **3** | 3 | 2 | 1 | 0 | 7 | 6 | 5 | 4 |
 
-仔细看每一行和每一列：
-- **任意一行**：8 个元素互不重复 → 无冲突；
-- **任意一列**：8 个元素互不重复 → 无冲突；
-- **且因为以 16B Chunk 为粒度做异或，每一格天然保持 16 字节完美对齐，零内存浪费**！
-
-```cpp
-// Swizzle 风格写入与读取示意（以 32x32 float 为例，无需 +1 占位）
-__shared__ float tile[32][32];
-int swiz_x = threadIdx.x ^ threadIdx.y;   // 写入时做异或映射
-tile[threadIdx.y][swiz_x] = val;
-__syncthreads();
-int read_col = threadIdx.y ^ threadIdx.x; // 读取时用对称公式映射回物理列
-float out_val = tile[threadIdx.x][read_col];
-```
+- **任意一行 / 任意一列**：8 个 Chunk 编号互不重复 → 落入不同 Bank 组，**无冲突**；
+- **每个 Chunk 内部 4 个 `float` 不动**：天然保持 **16 字节完美对齐**，且 **0 字节内存浪费**！
 
 | 方案对比 | 额外 SMEM 开销 | 16B 对齐友好度 | 实现难度 | 适用场景 |
 | :--- | :---: | :---: | :---: | :--- |

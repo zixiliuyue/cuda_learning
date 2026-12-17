@@ -110,24 +110,67 @@ __global__ void matrix_transpose_kernel_debug(const float* d_in, float* d_out,
 
 /**
  * @brief  Shared Memory 分块转置 Kernel（通过模板参数 PAD 控制是否消除 Bank Conflict）
- * @tparam PAD  共享内存列填充大小：0 表示无 padding（按列读取时产生 32-way Bank Conflict）；
- *              1 表示每行多分配 1 个 float，使相邻行同一列错开 1 个 Bank，消除冲突。
+ * @tparam PAD  共享内存列填充大小：0 表示无 padding（阶段 2 按列读 tile 时产生 32-way Bank Conflict）；
+ *              1 表示每行多分配 1 个 float（跨度 33），使相邻行同一列错开 1 个 Bank，消除冲突。
+ *
+ * @details 以 1024x1024 矩阵、Grid(32, 32)、Block(32, 8) 为例（TILE_DIM=32, TILE_BLOCK_ROWS=8）：
+ *          - 每个 Block 负责搬运一个 32x32 的 Tile（行 0..31，列 0..31）。
+ *          - Block 共有 32x8 = 256 个线程，即 8 个 Warp：
+ *            * threadIdx.x = 0..31：横向 32 个线程，刚好铺满 Tile 的 32 列。
+ *            * threadIdx.y = 0..7 ：纵向 8 个线程，对应 Warp 0 ~ Warp 7。
+ *              同一 Warp 内 threadIdx.y 固定、threadIdx.x 从 0 递增到 31。
+ *          - 因为纵向只有 8 个线程，每轮可同时处理 8 行，所以需要循环 32 / 8 = 4 轮（j = 0, 8, 16, 24），
+ *            即每个线程共负责 4 行元素。
  */
 template <int PAD>
 __global__ void matrix_transpose_shared_kernel(const float* d_in, float* d_out,
                                                int width, int height)
 {
-    // 使用 PAD=1 时每行跨度为 33，33 与 32 互质，列访问映射到全部 32 个不同 Bank
+    // 共享内存 Tile：PAD=0 时每行 32 个 float（与 32 个 Bank 整除）；
+    // PAD=1 时每行 33 个 float，33 与 32 互质，阶段 2 按列访问会映射到全部 32 个不同 Bank
     __shared__ float tile[TILE_DIM][TILE_DIM + PAD];
 
+    // (blockIdx.x, blockIdx.y) 为当前 Block 处理的 Tile 在 Grid 中的二维索引
+    // x：当前线程负责的全局列坐标（threadIdx.x 在同一 Warp 内 0..31 连续递增）
+    // y：当前线程在第 1 轮（j=0）负责的全局起始行坐标（同一 Warp 内 threadIdx.y 固定，y 也固定）
     int x = blockIdx.x * TILE_DIM + threadIdx.x;
     int y = blockIdx.y * TILE_DIM + threadIdx.y;
 
-    // 阶段 1：同一 Warp 按行连续读取全局内存（合并读），写入共享内存对应位置
+    // =========================================================================
+    // 阶段 1：全局内存“按行合并读” -> 共享内存“按行连续写”（此阶段与 PAD 无关，均无 Bank Conflict）
+    // =========================================================================
+    // 1. 为什么是“按行读 d_in”而不是“按列读”？
+    //    GPU 判断合并访问看的是【同一指令瞬间，同一 Warp 的 32 个线程同时访问的地址是否连续】，
+    //    而不是看单个线程在 for 循环多轮之间跨行跳跃的地址。
+    //    举例（以 blockIdx=(0,0)、width=1024、第 3 个 Warp 即 threadIdx.y=2 为例）：
+    //      - 在 j=0 这一瞬间，该 Warp 的 32 个线程 y(=2) 和 j(=0) 完全相同，只有 x=threadIdx.x(0..31) 递增，
+    //        同时读取 d_in[2*1024 + 0] ~ d_in[2*1024 + 31]，物理地址完全连续（同一行 128 字节）-> 合并读！
+    //      - 写入 tile[2][0..31] 时，32 个线程依次写入 Bank 0 ~ Bank 31，也无 Bank Conflict。
+    //
+    // 2. 为什么 j 每次加 8（j = 0, 8, 16, 24）而不是加 1？为什么加 8 后要乘以 1024(width)？
+    //    - 每轮循环 8 个 Warp（threadIdx.y = 0..7）已经在纵向同时读了 8 行，下一轮必须跳过这已读完的 8 行：
+    //      * 第 1 轮 j=0 ：Warp 0..7 同时读取 Tile 的第 0 ~ 7 行
+    //      * 第 2 轮 j=8 ：Warp 0..7 同时读取 Tile 的第 8 ~ 15 行
+    //      * 第 3 轮 j=16：Warp 0..7 同时读取 Tile 的第 16 ~ 23 行
+    //      * 第 4 轮 j=24：Warp 0..7 同时读取 Tile 的第 24 ~ 31 行
+    //    - 换个视角（单个 Warp 的 4 轮任务，每个线程读 4 行）：
+    //      * Warp 0（threadIdx.y=0）依次读第 0, 8, 16, 24 行
+    //      * Warp 2（threadIdx.y=2）依次读第 2, 10, 18, 26 行
+    //      * Warp 7（threadIdx.y=7）依次读第 7, 15, 23, 31 行
+    //    - 乘以 width(1024) 是因为二维矩阵按行展平为一维数组，行号每跨 8 行，一维下标增加 8 * 1024。
+    //    - （对比思考：若改用 y = blockIdx.y*32 + threadIdx.y*4 且 j=0,1,2,3 也能读完 32 行，
+    //       但同一轮里 8 个 Warp 会分散读第 0,4,8,...,28 行；而 j+=8 让 8 个 Warp 在同轮紧邻着读第 0..7 行，
+    //       Cache 局部性更好，且改 TILE_BLOCK_ROWS 时无需改坐标公式。）
     for (int j = 0; j < TILE_DIM; j += TILE_BLOCK_ROWS)
     {
         if (x < width && (y + j) < height)
         {
+            // 例：j=0 时读取 d_in[y*width + x] 存入 tile[threadIdx.y][threadIdx.x]；
+            //     j=8 时读取 d_in[(y+8)*width + x] 存入 tile[threadIdx.y + 8][threadIdx.x]。
+            // j = 0 第0个线程 tile[0][0] = d_in[0][0]
+            //       第1个线程 tile[0][1] = d_in[0][1]（对应一维 d_in[0 * width + 1]）
+            // 这里还是原样写入共享内存 tile，后续阶段才会交换行列索引实现转置。
+            // 注意：C/C++ 二维数组是 [行(y)][列(x)]，第 2 维 threadIdx.x 递增才是按行连续写
             tile[threadIdx.y + j][threadIdx.x] = d_in[(y + j) * width + x];
         }
     }
@@ -135,16 +178,74 @@ __global__ void matrix_transpose_shared_kernel(const float* d_in, float* d_out,
     // 必须等待整个 Block 完成加载，再跨行列读取共享内存；且此处不可放在条件分支内以免死锁
     __syncthreads();
 
-    // 转置后的输出坐标：交换 Block 在 Grid 中的 (x, y) 索引，但线程组内仍保持 threadIdx.x 连续写
+    // 转置后的输出坐标：交换 Block 在 Grid 中的 (x, y) 索引，但线程级仍让 out_x 绑定 threadIdx.x，
+    // 确保写回全局内存 d_out 时同一 Warp 依然保持连续地址（合并写）
     int out_x = blockIdx.y * TILE_DIM + threadIdx.x;
     int out_y = blockIdx.x * TILE_DIM + threadIdx.y;
 
-    // 阶段 2：交换行列下标从共享内存读取，再按连续地址写回全局内存（合并写）
+    // =========================================================================
+    // 阶段 2：共享内存“按列读取” -> 全局内存“按行合并写”（PAD=0 真正产生冲突的位置）
+    // =========================================================================
+    // 为了实现转置，读取共享内存时交换了行列下标：tile[threadIdx.x][threadIdx.y + j]。
+    // 仍以第 3 个 Warp（threadIdx.y=2，threadIdx.x=0..31）在 j=0 时为例：
+    //   线程 0 读 tile[0][2]、线程 1 读 tile[1][2]、...、线程 31 读 tile[31][2] -> 这才是按列读！
+    //   - 当 PAD=0 时：tile 每行跨度为 32，相邻行同列相隔 32 个 float（32 % 32 == 0），
+    //     这 32 个线程全部撞在同一个 Bank（Bank 2）上，触发 32-way Bank Conflict（被迫串行）。
+    //   - 当 PAD=1 时：tile 每行跨度为 33，相邻行同列相隔 33 个 float（33 % 32 == 1），
+    //     32 个线程依次落入 Bank 2, 3, ..., 31, 0, 1（全部 32 个不同 Bank），冲突彻底消除。
     for (int j = 0; j < TILE_DIM; j += TILE_BLOCK_ROWS)
     {
         if (out_x < height && (out_y + j) < width)
         {
             d_out[(out_y + j) * height + out_x] = tile[threadIdx.x][threadIdx.y + j];
+        }
+    }
+}
+
+/**
+ * @brief  Shared Memory XOR Swizzle 分块转置 Kernel（无需 +1 padding 消除 Bank Conflict）
+ * @details 保持 tile[32][32] 零额外空间开销，通过统一门牌规则 addr(r, c) = tile[r][c ^ r]
+ *          在每行内部对列坐标做按位异或洗牌，使阶段 1 按行写入和阶段 2 按列读取均双射命中 32 个不同 Bank。
+ */
+__global__ void matrix_transpose_swizzle_kernel(const float* d_in, float* d_out,
+                                                int width, int height)
+{
+    // XOR Swizzle 依赖 TILE_DIM 为 2 的幂次，才能保证 (c ^ r) 始终落在 [0, TILE_DIM - 1] 内不越界
+    static_assert((TILE_DIM & (TILE_DIM - 1)) == 0, "TILE_DIM must be power of 2 for XOR swizzle");
+
+    // 无需 +1 padding，保持整整齐齐的 32x32（4 KB，零额外共享内存开销）
+    __shared__ float tile[TILE_DIM][TILE_DIM];
+
+    int x = blockIdx.x * TILE_DIM + threadIdx.x;
+    int y = blockIdx.y * TILE_DIM + threadIdx.y;
+
+    // 阶段 1：全局内存按行合并读 -> 套用门牌规则 addr(row, col) = tile[row][col ^ row] 写入共享内存
+    // 同一 Warp 内 row 固定、col=0..31 递增，col ^ row 是 0..31 的双射，覆盖全部 32 个不同 Bank，0 冲突
+    for (int j = 0; j < TILE_DIM; j += TILE_BLOCK_ROWS)
+    {
+        if (x < width && (y + j) < height)
+        {
+            int row = threadIdx.y + j;
+            int col = threadIdx.x;
+            tile[row][col ^ row] = d_in[(y + j) * width + x];
+        }
+    }
+
+    // 必须等待整个 Block 完成加载再交叉读取共享内存，不可置于条件分支内以免死锁
+    __syncthreads();
+
+    int out_x = blockIdx.y * TILE_DIM + threadIdx.x;
+    int out_y = blockIdx.x * TILE_DIM + threadIdx.y;
+
+    // 阶段 2：要写回转置后元素，即取逻辑 (r = threadIdx.x, c = threadIdx.y + j)，代入同一门牌规则 tile[r][c ^ r]
+    // 同一 Warp 内 c 固定、r=0..31 递增，Bank 编号 (r*32 + (c^r)) % 32 = c^r 依然双射覆盖 0..31，0 冲突
+    for (int j = 0; j < TILE_DIM; j += TILE_BLOCK_ROWS)
+    {
+        if (out_x < height && (out_y + j) < width)
+        {
+            int r = threadIdx.x;
+            int c = threadIdx.y + j;
+            d_out[(out_y + j) * height + out_x] = tile[r][c ^ r];
         }
     }
 }
@@ -325,7 +426,7 @@ int main(void)
     print_matrix_corner(h_out, MATRIX_ROWS, MATRIX_COLS, "[主机] 转置结果 ", 4);
 
     /* --------------------------------------------------------
-     *  优化对比：Shared Memory 合并写 vs +1 Padding 消 Bank Conflict
+     *  优化对比：Shared Memory 合并写 vs +1 Padding vs XOR Swizzle
      * -------------------------------------------------------- */
     printf("\n[主机] 运行 Shared Memory 分块转置优化对比 ...\n");
     dim3 tile_block(TILE_DIM, TILE_BLOCK_ROWS);
@@ -336,9 +437,10 @@ int main(void)
 
     // 清零输出缓冲区，防止残留上一次正确结果掩盖当前 Kernel 的 bug
     CUDA_SAFE_CALL(cudaMemset(d_out, 0, bytes));
-    GpuTimer timer_smem, timer_padded;
+    GpuTimer timer_smem, timer_padded, timer_swizzle;
     gpu_timer_init(&timer_smem);
     gpu_timer_init(&timer_padded);
+    gpu_timer_init(&timer_swizzle);
 
     gpu_timer_start(&timer_smem);
     matrix_transpose_shared_kernel<0><<<tile_grid, tile_block>>>(d_in, d_out, MATRIX_COLS, MATRIX_ROWS);
@@ -355,14 +457,26 @@ int main(void)
     CUDA_SAFE_CALL(cudaMemcpy(h_out, d_out, bytes, cudaMemcpyDeviceToHost));
     int padded_ok = compare_float_arrays(h_out, h_out_ref, num_elements, TOLERANCE);
 
+    // 每次启动前清零输出缓冲，确保 XOR Swizzle 的验证结果独立可靠
+    CUDA_SAFE_CALL(cudaMemset(d_out, 0, bytes));
+    gpu_timer_start(&timer_swizzle);
+    matrix_transpose_swizzle_kernel<<<tile_grid, tile_block>>>(d_in, d_out, MATRIX_COLS, MATRIX_ROWS);
+    gpu_timer_stop(&timer_swizzle);
+    CHECK_KERNEL_ERROR();
+    CUDA_SAFE_CALL(cudaMemcpy(h_out, d_out, bytes, cudaMemcpyDeviceToHost));
+    int swizzle_ok = compare_float_arrays(h_out, h_out_ref, num_elements, TOLERANCE);
+
     printf("  [对比] 朴素转置(非合并写)       : %.4f ms\n", gpu_timer_get_elapsed_ms(&timer_kernel));
     printf("  [对比] Shared Mem(无 padding)   : %.4f ms (%s)\n",
            gpu_timer_get_elapsed_ms(&timer_smem), smem_ok ? "通过" : "失败");
     printf("  [对比] Shared Mem(+1 padding)   : %.4f ms (%s)\n",
            gpu_timer_get_elapsed_ms(&timer_padded), padded_ok ? "通过" : "失败");
-    is_correct = is_correct && smem_ok && padded_ok;
+    printf("  [对比] Shared Mem(XOR Swizzle)  : %.4f ms (%s)\n",
+           gpu_timer_get_elapsed_ms(&timer_swizzle), swizzle_ok ? "通过" : "失败");
+    is_correct = is_correct && smem_ok && padded_ok && swizzle_ok;
     gpu_timer_destroy(&timer_smem);
     gpu_timer_destroy(&timer_padded);
+    gpu_timer_destroy(&timer_swizzle);
 
     /* --------------------------------------------------------
      *  第八步：故意触发一个错误（教学演示）
