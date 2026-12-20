@@ -4,7 +4,7 @@ window.REPO_CATALOG = {
   "meta": {
     "projectName": "CUDA & AI Infra 工程知识库",
     "repoPath": "cuda_learning",
-    "generatedDate": "2026-12-17",
+    "generatedDate": "2026-12-20",
     "targetHardware": "NVIDIA RTX 5060 Ti 16GB (Blackwell · sm_120)",
     "cudaSupport": "CUDA 12.8 ~ 13.x（已在 CUDA 13.1 + VS 2022 实测）",
     "platforms": "Windows 11 (NMake / CMake) · WSL2 / Linux · macOS (Python)",
@@ -24,7 +24,7 @@ window.REPO_CATALOG = {
     "anchorDocs": 20,
     "slidesCount": 16,
     "slidesPages": 60,
-    "diagramsCount": 10,
+    "diagramsCount": 11,
     "testFiles": 14,
     "testCases": 61,
     "commonKernels": 4,
@@ -594,6 +594,12 @@ window.REPO_CATALOG = {
           "name": "gpu_architecture_hierarchy.svg",
           "title": "GPU 硬件存储层次、SM 计算资源与带宽阶梯",
           "path": "day05_device_query/assets/gpu_architecture_hierarchy.svg",
+          "ext": "svg"
+        },
+        {
+          "name": "roofline_model.svg",
+          "title": "Roofline 模型与算术强度对比（RTX 5060 Ti vs H100 SXM5）",
+          "path": "day05_device_query/assets/roofline_model.svg",
           "ext": "svg"
         }
       ],

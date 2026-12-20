@@ -59,24 +59,11 @@ $$I = \frac{\text{Total FLOPs}}{\text{Total Global Memory Bytes Transferred}} \q
 
 $$\text{Attainable Performance} = \min\Big(\text{Peak FLOP/s},\;\; I \times \text{Peak Bandwidth}\Big)$$
 
-两条线的交点即**拐点（Ridge Point）**：$I_{\text{ridge}} = \frac{\text{Peak FLOP/s}}{\text{Peak Bandwidth}}$。
+两条线的交点即**拐点（Ridge Point）**：
 
-```text
-性能 (TFLOPS, 对数坐标)
-  ▲
-  │                                  ┌─────────────────── 算力屋顶 (Compute-Bound)
-  │                             ╱────┤  FP16 Tensor Core (H100: 989.5 TFLOPS)
-  │                          ╱  │    │  代表算子：大矩阵 GEMM / Prefill Attention
-  │                       ╱     │    └───────────────────
-  │     显存屋檐         ╱      │
-  │  (Memory-Bound)   ╱  ┌──────┼──────────────────────── FP32 屋顶 (66.9 TFLOPS)
-  │                 ╱    │      │
-  │               ╱      │      │
-  │             ╱        │      │
-  └───────────┴──────────┴──────┴────────────────────────► 算术强度 I (FLOP/Byte)
-           0.25        20.0   295.4
-        (VectorAdd)  (FP32拐点) (TC拐点)
-```
+$$I_{\text{ridge}} = \frac{\text{Peak FLOP/s}}{\text{Peak Bandwidth}}$$
+
+![Roofline 模型与算术强度对比（RTX 5060 Ti vs H100 SXM5）](assets/roofline_model.svg)
 
 ### 典型算子的 Roofline 落点与优化方向
 

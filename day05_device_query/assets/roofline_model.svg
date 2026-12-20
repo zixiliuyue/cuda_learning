@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 600" width="1180" height="600">
+  <title>Roofline 模型与算术强度对比（RTX 5060 Ti vs H100 SXM5）</title>
+  <defs>
+    <style>
+      .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 20px; font-weight: 700; fill: #0F172A; }
+      .sub { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 12.5px; fill: #475569; }
+      .axis-t { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13px; font-weight: 700; fill: #1E293B; }
+      .tick { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 11.5px; fill: #475569; }
+      .curve-lbl { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 11.5px; font-weight: 700; }
+      .anno { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 11px; fill: #334155; }
+      .mono { font-family: 'JetBrains Mono', Consolas, monospace; font-size: 11px; }
+      .card-t { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13px; font-weight: 700; fill: #0F172A; }
+      .card-s { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 11.5px; fill: #334155; }
+    </style>
+    <marker id="arr-axis" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+    </marker>
+  </defs>
+
+  <!-- 背景 -->
+  <rect width="1180" height="600" fill="#F8FAFC" rx="12" />
+  <text x="28" y="36" class="title">Roofline 模型与算术强度双对数图（RTX 5060 Ti vs H100 SXM5）</text>
+  <text x="28" y="58" class="sub">严格按 log10-log10 比例绘制：同一张卡的 FP32 与 FP16 Tensor Core 共享同一条显存带宽斜线，并在各自拐点（Ridge Point）折平</text>
+
+  <!-- 左侧主坐标系底板 -->
+  <rect x="28" y="74" width="764" height="454" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" />
+
+  <!-- 区域背景提示：Memory-Bound vs Compute-Bound（按 H100 TC 拐点 x=607.7 分界示意） -->
+  <rect x="96" y="88" width="511.7" height="392" fill="#FFFBEB" opacity="0.45" />
+  <rect x="607.7" y="88" width="158.3" height="392" fill="#ECFDF5" opacity="0.45" />
+  <text x="112" y="110" class="curve-lbl" fill="#B45309">显存受限区（Memory-Bound）</text>
+  <text x="112" y="127" class="anno" fill="#92400E">性能受斜线 I × Peak BW 限制</text>
+  <text x="687" y="458" text-anchor="middle" class="curve-lbl" fill="#047857">算力受限区</text>
+  <text x="687" y="473" text-anchor="middle" class="anno" fill="#065F46">Compute-Bound</text>
+
+  <!-- 对数网格线（X: 0.1, 1, 10, 100, 1000） -->
+  <g stroke="#E2E8F0" stroke-width="1">
+    <line x1="243.4" y1="88" x2="243.4" y2="480" />
+    <line x1="390.9" y1="88" x2="390.9" y2="480" />
+    <line x1="538.3" y1="88" x2="538.3" y2="480" />
+    <line x1="685.8" y1="88" x2="685.8" y2="480" />
+    <!-- Y: 0.1, 1, 10, 100, 1000 -->
+    <line x1="96" y1="442.4" x2="766" y2="442.4" />
+    <line x1="96" y1="360.0" x2="766" y2="360.0" />
+    <line x1="96" y1="277.6" x2="766" y2="277.6" />
+    <line x1="96" y1="195.2" x2="766" y2="195.2" />
+    <line x1="96" y1="112.8" x2="766" y2="112.8" />
+  </g>
+
+  <!-- 坐标轴 -->
+  <line x1="96" y1="480" x2="774" y2="480" stroke="#334155" stroke-width="1.8" marker-end="url(#arr-axis)" />
+  <line x1="96" y1="480" x2="96" y2="82" stroke="#334155" stroke-width="1.8" marker-end="url(#arr-axis)" />
+
+  <!-- X 轴刻度 -->
+  <g class="tick" text-anchor="middle">
+    <line x1="96.0" y1="480" x2="96.0" y2="485" stroke="#334155" />
+    <text x="96.0" y="500">0.1</text>
+    <line x1="243.4" y1="480" x2="243.4" y2="485" stroke="#334155" />
+    <text x="243.4" y="500">1</text>
+    <line x1="390.9" y1="480" x2="390.9" y2="485" stroke="#334155" />
+    <text x="390.9" y="500">10</text>
+    <line x1="538.3" y1="480" x2="538.3" y2="485" stroke="#334155" />
+    <text x="538.3" y="500">100</text>
+    <line x1="685.8" y1="480" x2="685.8" y2="485" stroke="#334155" />
+    <text x="685.8" y="500">1000</text>
+  </g>
+  <text x="431" y="519" text-anchor="middle" class="axis-t">算术强度 I = FLOPs / Global Memory Bytes（FLOP/Byte，对数坐标）</text>
+
+  <!-- Y 轴刻度 -->
+  <g class="tick" text-anchor="end">
+    <line x1="91" y1="442.4" x2="96" y2="442.4" stroke="#334155" />
+    <text x="86" y="446.4">0.1</text>
+    <line x1="91" y1="360.0" x2="96" y2="360.0" stroke="#334155" />
+    <text x="86" y="364.0">1</text>
+    <line x1="91" y1="277.6" x2="96" y2="277.6" stroke="#334155" />
+    <text x="86" y="281.6">10</text>
+    <line x1="91" y1="195.2" x2="96" y2="195.2" stroke="#334155" />
+    <text x="86" y="199.2">100</text>
+    <line x1="91" y1="112.8" x2="96" y2="112.8" stroke="#334155" />
+    <text x="86" y="116.8">1000</text>
+  </g>
+  <text x="48" y="284" text-anchor="middle" transform="rotate(-90 48 284)" class="axis-t">可达性能（TFLOPS，对数坐标）</text>
+
+  <!-- 拐点竖向辅助虚线 -->
+  <g stroke-dasharray="4 4" stroke-width="1.2" opacity="0.75">
+    <line x1="435.3" y1="209.6" x2="435.3" y2="480" stroke="#60A5FA" />
+    <line x1="497.6" y1="246.7" x2="497.6" y2="480" stroke="#FB923C" />
+    <line x1="586.3" y1="197.1" x2="586.3" y2="480" stroke="#EA580C" />
+    <line x1="607.7" y1="113.2" x2="607.7" y2="480" stroke="#2563EB" />
+  </g>
+
+  <!-- H100 SXM5 曲线（3350 GB/s） -->
+  <!-- H100 FP32 屋顶：从拐点 (20.0, 66.9) 向右折平 -->
+  <polyline points="435.3,209.6 766.0,209.6" fill="none" stroke="#3B82F6" stroke-width="2.4" stroke-dasharray="7 4" />
+  <!-- H100 FP16 Tensor Core 完整包络：I=0.1 (0.335) -> I=295.4 (989.5) -> I=3500 (989.5) -->
+  <polyline points="96.0,399.2 607.7,113.2 766.0,113.2" fill="none" stroke="#1D4ED8" stroke-width="3.2" />
+
+  <!-- RTX 5060 Ti 曲线（448 GB/s） -->
+  <!-- 5060 Ti FP32 屋顶：从拐点 (52.9, 23.7) 向右折平 -->
+  <polyline points="497.6,246.7 766.0,246.7" fill="none" stroke="#F59E0B" stroke-width="2.4" stroke-dasharray="7 4" />
+  <!-- 5060 Ti FP16 Tensor Core 完整包络：I=0.1 (0.0448) -> I=211.6 (94.8) -> I=3500 (94.8) -->
+  <polyline points="96.0,471.2 586.3,197.1 766.0,197.1" fill="none" stroke="#EA580C" stroke-width="3.2" />
+
+  <!-- 带宽斜线标签（贴着两条平行斜线方向旋转） -->
+  <text x="266" y="290" transform="rotate(-29.2 266 290)" class="curve-lbl" fill="#1D4ED8">H100 带宽斜线: 3,350 GB/s</text>
+  <text x="280" y="385" transform="rotate(-29.2 280 385)" class="curve-lbl" fill="#C2410C">5060 Ti 带宽斜线: 448 GB/s (差 7.5×)</text>
+
+  <!-- 四条屋顶标签（上下错开，避免 94.8 与 66.9 重叠） -->
+  <text x="758" y="104" text-anchor="end" class="curve-lbl" fill="#1D4ED8">H100 FP16 TC 屋顶：989.5 TFLOPS</text>
+  <text x="758" y="188" text-anchor="end" class="curve-lbl" fill="#C2410C">5060 Ti FP16 TC 屋顶：94.8 TFLOPS</text>
+  <text x="758" y="224" text-anchor="end" class="curve-lbl" fill="#2563EB">H100 FP32 屋顶：66.9 TFLOPS</text>
+  <text x="758" y="261" text-anchor="end" class="curve-lbl" fill="#D97706">5060 Ti FP32 屋顶：23.7 TFLOPS</text>
+
+  <!-- 四个拐点圆点与标注 -->
+  <circle cx="607.7" cy="113.2" r="5" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="1.5" />
+  <text x="598" y="104" text-anchor="end" class="mono" font-weight="700" fill="#1D4ED8">拐点 I=295.4</text>
+
+  <circle cx="435.3" cy="209.6" r="4.5" fill="#3B82F6" stroke="#FFFFFF" stroke-width="1.5" />
+  <text x="427" y="198" text-anchor="end" class="mono" font-weight="700" fill="#2563EB">拐点 I=20.0</text>
+
+  <circle cx="586.3" cy="197.1" r="5" fill="#EA580C" stroke="#FFFFFF" stroke-width="1.5" />
+  <text x="579" y="186" text-anchor="end" class="mono" font-weight="700" fill="#C2410C">拐点 I=211.6</text>
+
+  <circle cx="497.6" cy="246.7" r="4.5" fill="#F59E0B" stroke="#FFFFFF" stroke-width="1.5" />
+  <text x="490" y="263" text-anchor="end" class="mono" font-weight="700" fill="#B45309">拐点 I=52.9</text>
+
+  <!-- 典型算子落点（3 条参考位置） -->
+  <!-- 1. VectorAdd I=0.25 -->
+  <line x1="154.7" y1="226" x2="154.7" y2="452" stroke="#64748B" stroke-width="1.2" stroke-dasharray="3 3" />
+  <circle cx="154.7" cy="366.4" r="4.5" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.4" />
+  <circle cx="154.7" cy="438.4" r="4.5" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.4" />
+  <rect x="104" y="190" width="112" height="38" rx="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1" />
+  <text x="160" y="206" text-anchor="middle" class="anno" font-weight="700">VectorAdd (I=0.25)</text>
+  <text x="160" y="220" text-anchor="middle" class="mono" fill="#475569">0.84 / 0.11 TFLOPS</text>
+
+  <!-- 2. LLM Decode GEMV I=1.0 -->
+  <line x1="243.4" y1="184" x2="243.4" y2="404" stroke="#64748B" stroke-width="1.2" stroke-dasharray="3 3" />
+  <circle cx="243.4" cy="316.8" r="4.5" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.4" />
+  <circle cx="243.4" cy="388.8" r="4.5" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.4" />
+  <rect x="186" y="142" width="132" height="38" rx="6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1" />
+  <text x="252" y="158" text-anchor="middle" class="anno" font-weight="700">LLM Decode (I≈1.0)</text>
+  <text x="252" y="172" text-anchor="middle" class="mono" fill="#475569">Batch=1 极度受限</text>
+
+  <!-- 3. 大矩阵 GEMM I=1365 -->
+  <line x1="705.7" y1="113.2" x2="705.7" y2="306" stroke="#059669" stroke-width="1.3" stroke-dasharray="3 3" />
+  <circle cx="705.7" cy="113.2" r="5" fill="#059669" stroke="#FFFFFF" stroke-width="1.5" />
+  <circle cx="705.7" cy="197.1" r="5" fill="#059669" stroke="#FFFFFF" stroke-width="1.5" />
+  <rect x="626" y="306" width="132" height="40" rx="6" fill="#ECFDF5" stroke="#10B981" stroke-width="1.1" />
+  <text x="692" y="322" text-anchor="middle" class="anno" font-weight="700" fill="#065F46">大 GEMM (I≈1365)</text>
+  <text x="692" y="337" text-anchor="middle" class="mono" fill="#047857">吃满 FP16 TC 屋顶</text>
+
+  <!-- 右侧工程解读面板 -->
+  <rect x="808" y="74" width="344" height="454" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" />
+  <text x="826" y="102" class="card-t">图例与核心读图法则</text>
+
+  <!-- 图例卡片 -->
+  <rect x="826" y="114" width="308" height="110" rx="8" fill="#F8FAFC" stroke="#E2E8F0" />
+  <line x1="840" y1="136" x2="874" y2="136" stroke="#1D4ED8" stroke-width="3.2" />
+  <text x="884" y="140" class="card-s" font-weight="700" fill="#1D4ED8">H100 SXM5 · FP16 TC (989.5 TFLOPS)</text>
+  <line x1="840" y1="158" x2="874" y2="158" stroke="#3B82F6" stroke-width="2.4" stroke-dasharray="6 3" />
+  <text x="884" y="162" class="card-s" fill="#2563EB">H100 SXM5 · FP32 (66.9 TFLOPS)</text>
+  <line x1="840" y1="184" x2="874" y2="184" stroke="#EA580C" stroke-width="3.2" />
+  <text x="884" y="188" class="card-s" font-weight="700" fill="#C2410C">RTX 5060 Ti · FP16 TC (94.8 TFLOPS)</text>
+  <line x1="840" y1="206" x2="874" y2="206" stroke="#F59E0B" stroke-width="2.4" stroke-dasharray="6 3" />
+  <text x="884" y="210" class="card-s" fill="#B45309">RTX 5060 Ti · FP32 (23.7 TFLOPS)</text>
+
+  <!-- 为什么共用同一斜线 -->
+  <rect x="826" y="236" width="308" height="126" rx="8" fill="#EFF6FF" stroke="#BFDBFE" />
+  <text x="840" y="258" class="card-t" fill="#1E40AF">1. 为什么 FP32 与 TC 共用一条斜线？</text>
+  <text x="840" y="279" class="card-s">• 在斜线区，瓶颈是显存搬运速率（Peak BW），</text>
+  <text x="840" y="297" class="card-s">  计算单元大部分时间在“等数据”，算力再高</text>
+  <text x="840" y="315" class="card-s">  也只能沿着同一条斜线爬升。</text>
+  <text x="840" y="335" class="card-s">• 只有算术强度 I 超过各自拐点，才转入水平</text>
+  <text x="840" y="352" class="card-s">  算力屋顶（Compute-Bound）。</text>
+
+  <!-- 两张卡对比启示 -->
+  <rect x="826" y="374" width="308" height="140" rx="8" fill="#FFF7ED" stroke="#FED7AA" />
+  <text x="840" y="396" class="card-t" fill="#9A3412">2. 现代 GPU 的两条工程启示</text>
+  <text x="840" y="417" class="card-s">• <tspan font-weight="700">TC 拐点高达 200~300 FLOP/B</tspan>：常规逐元素</text>
+  <text x="840" y="435" class="card-s">  算子（I≈0.25）和 Decode GEMV（I≈1）</text>
+  <text x="840" y="453" class="card-s">  连 1% 峰值算力都摸不到，必须靠<tspan font-weight="700">算子融合</tspan></text>
+  <text x="840" y="471" class="card-s">  或<tspan font-weight="700">增大 Batch / 量化</tspan>把算子向右推进。</text>
+  <text x="840" y="492" class="card-s">• <tspan font-weight="700">5060 Ti TC 拐点 (211.6) 远超 FP32 (52.9)</tspan>：</text>
+  <text x="840" y="509" class="card-s">  GDDR7 带宽有限，更依赖 Shared Mem 复用。</text>
+
+  <!-- 底部总结 -->
+  <rect x="28" y="540" width="1124" height="44" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2" />
+  <text x="590" y="567" text-anchor="middle" class="card-t">核心公式：Attainable Performance = min(Peak FLOP/s, I × Peak Bandwidth)  ·  拐点 I_ridge = Peak FLOP/s ÷ Peak Bandwidth</text>
+</svg>
